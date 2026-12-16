@@ -2219,28 +2219,36 @@ foreach ($b in $script:FxBrushes.Values) { $b.Freeze() }
 $script:FxWindowStyled = $false
 
 # Compact 960x280 100% Click-Through Word-FX Canvas (18x fewer pixels than 3440x1440 = silky 60fps + bold & unmistakable!)
-function Ensure-FxWindowReady {
+function Ensure-FxWindowReady([switch]$BottomFloor, [double]$OverrideW = 0.0, [double]$OverrideH = 0.0) {
     $wa = [System.Windows.SystemParameters]::WorkArea
-    $fw = 960.0; $fh = 280.0
-    if ($subtitleWindow.IsVisible) {
-        $anchorW = if ($subtitleWindow.ActualWidth -gt 0) { $subtitleWindow.ActualWidth } else { 780.0 }
-        $anchorH = if ($subtitleWindow.ActualHeight -gt 0) { $subtitleWindow.ActualHeight } else { 90.0 }
-        $cx = $subtitleWindow.Left + ($anchorW / 2.0)
-        # Shift slightly upward so rising hearts, embers, stars, and lightning burst cleanly above the subtitle bar!
-        $cy = $subtitleWindow.Top  + ($anchorH * 0.25)
-    } elseif ($window.IsVisible) {
-        $anchorW = if ($window.ActualWidth -gt 0) { $window.ActualWidth } else { 434.0 }
-        $anchorH = if ($window.ActualHeight -gt 0) { $window.ActualHeight } else { 150.0 }
-        $cx = $window.Left + ($anchorW / 2.0)
-        $cy = $window.Top  + ($anchorH / 2.0)
+    $fw = if ($OverrideW -gt 0) { $OverrideW } else { 960.0 }
+    $fh = if ($OverrideH -gt 0) { $OverrideH } else { 280.0 }
+    if ($BottomFloor) {
+        $fxWindow.Width  = $fw
+        $fxWindow.Height = $fh
+        $fxWindow.Left   = $wa.Left + (($wa.Width - $fw) / 2.0)
+        $fxWindow.Top    = $wa.Bottom - $fh - 4.0
     } else {
-        $cx = $wa.Left + ($wa.Width / 2.0)
-        $cy = $wa.Bottom - 160.0
+        if ($subtitleWindow.IsVisible) {
+            $anchorW = if ($subtitleWindow.ActualWidth -gt 0) { $subtitleWindow.ActualWidth } else { 780.0 }
+            $anchorH = if ($subtitleWindow.ActualHeight -gt 0) { $subtitleWindow.ActualHeight } else { 90.0 }
+            $cx = $subtitleWindow.Left + ($anchorW / 2.0)
+            # Shift slightly upward so rising hearts, embers, stars, and lightning burst cleanly above the subtitle bar!
+            $cy = $subtitleWindow.Top  + ($anchorH * 0.25)
+        } elseif ($window.IsVisible -and -not $script:IsMicroMode) {
+            $anchorW = if ($window.ActualWidth -gt 0) { $window.ActualWidth } else { 434.0 }
+            $anchorH = if ($window.ActualHeight -gt 0) { $window.ActualHeight } else { 150.0 }
+            $cx = $window.Left + ($anchorW / 2.0)
+            $cy = $window.Top  + ($anchorH / 2.0)
+        } else {
+            $cx = $wa.Left + ($wa.Width / 2.0)
+            $cy = $wa.Bottom - ($fh / 2.0) - 4.0
+        }
+        $fxWindow.Width  = $fw
+        $fxWindow.Height = $fh
+        $fxWindow.Left   = [Math]::Max($wa.Left, [Math]::Min($wa.Right - $fw, $cx - ($fw / 2.0)))
+        $fxWindow.Top    = [Math]::Max($wa.Top,  [Math]::Min($wa.Bottom - $fh, $cy - ($fh / 2.0)))
     }
-    $fxWindow.Width  = $fw
-    $fxWindow.Height = $fh
-    $fxWindow.Left   = [Math]::Max($wa.Left, [Math]::Min($wa.Right - $fw, $cx - ($fw / 2.0)))
-    $fxWindow.Top    = [Math]::Max($wa.Top,  [Math]::Min($wa.Bottom - $fh, $cy - ($fh / 2.0)))
 
     if (-not $fxWindow.IsVisible) { $fxWindow.Show() }
     $fxWindow.Topmost = $true
@@ -2929,15 +2937,10 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
         return
     }
 
-    # NO SUBTITLES VISIBLE -> Anchor sleekly along the bottom-center stage floor of the monitor!
-    Ensure-FxWindowReady
-    $wa = [System.Windows.SystemParameters]::WorkArea
+    # NO SUBTITLES VISIBLE -> Anchor sleekly along the bottom-center stage floor of the monitor (NEVER near Dynamic Island!)
     $fw = [Math]::Min(1380.0, 960.0 + (($dCombo - 1) * 130.0))
     $fh = [Math]::Min(340.0,  220.0 + (($dCombo - 1) * 38.0))
-    $fxWindow.Width  = $fw
-    $fxWindow.Height = $fh
-    $fxWindow.Left   = $wa.Left + (($wa.Width - $fw) / 2.0)
-    $fxWindow.Top    = $wa.Bottom - $fh - 4.0
+    Ensure-FxWindowReady -BottomFloor -OverrideW $fw -OverrideH $fh
 
     if ($fxCanvas.Children.Count -gt 45) { $fxCanvas.Children.Clear() }
     $fxCanvas.Opacity = [Math]::Min(1.0, $cfg.Opacity * (1.0 + (($dCombo - 1) * 0.08)))
@@ -2947,9 +2950,9 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
     $bassAura.Center = [System.Windows.Point]::new(0.5, 1.0)
     $bassAura.GradientOrigin = [System.Windows.Point]::new(0.5, 1.0)
     $bassAura.RadiusX = 0.45; $bassAura.RadiusY = 0.80
-    $bassAura.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 125), 0.0)))
-    $bassAura.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 45), 0.50)))
-    $bassAura.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 0), 1.0)))
+    $bassAura.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 125), 0.0)))
+    $bassAura.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 45), 0.50)))
+    $bassAura.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 0), 1.0)))
     $bassAura.Freeze()
     $fxEdgeGlow.Background = $bassAura
     $fxEdgeGlow.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim ($cfg.Opacity * 0.90) 0.0 540 $cubicOut))
