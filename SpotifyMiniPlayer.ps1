@@ -10,6 +10,9 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$script:AppVersion = '1.1.0'
+$script:UpdateRepo = 'starcraft766/spotify-mini-player'
+
 # Yield CPU priority to games so the widget never competes with gameplay
 try {
     [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
@@ -2109,13 +2112,13 @@ $script:PowerPhraseMap = @{}
 $script:PowerPhraseCatalog = @{
     Love      = @('need you','want you','miss you','love you','loved you','loving you','adore you','kiss you','kiss me','hold me','hold you','hug me','with you','for you','be mine','all mine','youre mine','make you mine','call you mine','still mine','heart is mine','my heart','your heart','my love','your love','my baby','true love','first love','in love','fall in love','crazy for you','die for you','stay with me','marry me','only you','want him','need him','want her','need her','miss him','miss her','love him','love her','close to you','next to you','think of you','dream of you')
     Fire      = @('on fire','set fire','catch fire','burn down','burn it','burn up','too hot','so hot','in flames','blow up','light it up','watch it burn','play with fire')
-    Dark      = @('broken heart','break my heart','broke my heart','in the dark','all alone','fade to black','bleed out','go to hell','lose my mind','out of my mind','lost my mind','cold world')
-    Ice       = @('in the rain','cold heart','cold as ice','freezing cold','freeze time','tears fall','deep blue','ice cold')
+    Dark      = @('in the dark','all alone','fade to black','bleed out','go to hell','lose my mind','out of my mind','lost my mind','cold world')
+    Ice       = @('in the rain','cold as ice','freezing cold','freeze time','tears fall','deep blue','ice cold')
     Star      = @('shooting star','touch the sky','light up','shine bright','into the sky','under the stars','like a diamond')
     Cosmic    = @('to the moon','out of space','zero gravity','outer space','another galaxy','black hole','so high','get high')
     Hype      = @('turn up','turn it up','hands up','lets go','drop the bass','feel the beat','all night','dance floor','get loud','go crazy','go wild','party all night','so fly')
     Urgent    = @('right now','right here','come back','dont stop','wake up','look at me','listen up','never again','one more time','need it now','want it now')
-    Heartache = @('dont leave','walk away','run away','let go','let you go','say goodbye','too late','miss me','forget me','never mind','give up','gave up','feeling blue','so blue','cold shoulder')
+    Heartache = @('heart attack','heart attacks','heart stop','heart stopped','heart stops','broken heart','break my heart','broke my heart','breaking my heart','break your heart','broke your heart','heart is broken','heart was broken','heartache','heart ache','heartbreak','heart break','bleeding heart','cold heart','stone heart','black heart','dead heart','heavy heart','lonely heart','empty heart','torn heart','shattered heart','aching heart','sick heart','no heart','lost my heart','rip my heart','tear my heart','hurt my heart','dont leave','walk away','run away','let go','let you go','say goodbye','too late','miss me','forget me','never mind','give up','gave up','feeling blue','so blue','cold shoulder')
     Money     = @('big bank','cash out','get paid','make it rain','top floor','first class','high roller','mine diamonds','go mine','gonna mine','mining away','dig down')
 }
 foreach ($cat in $script:PowerPhraseCatalog.Keys) {
@@ -2188,6 +2191,11 @@ $script:FxHideTimer.Add_Tick({
 # Pre-frozen geometries & brushes for zero-allocation 60fps Word-FX bursts
 $script:FxHeartGeo = [System.Windows.Media.Geometry]::Parse('M12,21.35 L10.55,20.03 C5.4,15.36 2,12.28 2,8.5 C2,5.42 4.42,3 7.5,3 C9.24,3 10.91,3.81 12,5.09 C13.09,3.81 14.76,3 16.5,3 C19.58,3 22,5.42 22,8.5 C22,12.28 18.6,15.36 13.45,20.04 L12,21.35 Z')
 $script:FxHeartGeo.Freeze()
+# 2-piece Cracked / Broken Heart (left & right halves split cleanly along a jagged crack!)
+$script:FxBrokenHeartLeftGeo = [System.Windows.Media.Geometry]::Parse('M11.6,21.1 L10.55,20.03 C5.4,15.36 2,12.28 2,8.5 C2,5.42 4.42,3 7.5,3 C9.24,3 10.75,3.85 11.75,5.15 L10.2,9.2 L12.4,12.4 L10.1,16.2 Z')
+$script:FxBrokenHeartLeftGeo.Freeze()
+$script:FxBrokenHeartRightGeo = [System.Windows.Media.Geometry]::Parse('M12.4,21.1 L13.45,20.04 C18.6,15.36 22,12.28 22,8.5 C22,5.42 19.58,3 16.5,3 C14.76,3 13.25,3.85 12.25,5.15 L10.9,9.2 L13.1,12.4 L10.8,16.2 Z')
+$script:FxBrokenHeartRightGeo.Freeze()
 $script:FxStarGeo  = [System.Windows.Media.Geometry]::Parse('M12,0 L14.8,9.2 L24,12 L14.8,14.8 L12,24 L9.2,14.8 L0,12 L9.2,9.2 Z')
 $script:FxStarGeo.Freeze()
 $script:FxDiamondGeo = [System.Windows.Media.Geometry]::Parse('M12,1 L22,12 L12,23 L2,12 Z')
@@ -2345,8 +2353,8 @@ function Resolve-ContextualWordFx([string]$BaseFx, [string]$CleanWord, [string]$
     if (-not $script:Settings.ContextMoodFx -or [string]::IsNullOrWhiteSpace($BaseFx)) { return $BaseFx }
     $mood = $script:SongMood
 
-    # Line-level heartbreak cues override romantic 'Love' words (e.g. "my broken heart", "I miss your love")
-    $lineSad = ($FullCleanLine -match '\b(broke|broken|cry|crying|tears|gone|leave|left|hurt|hurts|pain|lost|lose|losing|goodbye|without|alone|lonely|empty|never)\b')
+    # Line-level heartbreak / distress cues override romantic 'Love' words (e.g. "heart attack", "broken heart", "cold heart")
+    $lineSad = ($FullCleanLine -match '\b(attack|attacks|broke|broken|break|breaking|cry|crying|tears|gone|leave|left|hurt|hurts|pain|lost|lose|losing|goodbye|without|alone|lonely|empty|never|bleed|bleeding|cold|stone|dead|die|dying|stop|stopped|stops|ache|aching|rip|tear|torn|shatter|shattered|crush|crushed|sick|heavy|flatline|scar|scars|numb|heartless)\b')
     $lineFlex = ($FullCleanLine -match '\b(chain|chains|wrist|watch|drip|diamond|diamonds|ring|gold|ice|money|cash|bands|flex|car|benz|rolex)\b')
 
     if ($CleanWord -in @('cold','freeze','frozen','chill','chillin','chilling','ice','icy')) {
@@ -2779,8 +2787,30 @@ function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
             }
         }
         'Heartache' {
-            # Delicate soft periwinkle droplets drifting slowly downward
-            for ($i = 0; $i -lt 7; $i++) {
+            # Splitting cracked / broken hearts + soft periwinkle teardrops drifting downward
+            $bhCnt = [Math]::Max(2, [int][Math]::Round(2 * $cMult))
+            for ($i = 0; $i -lt $bhCnt; $i++) {
+                $sz = [Math]::Min(34.0, [Math]::Round($script:FxRng.Next(18, 26) * $sMult, 1))
+                $bx = $script:FxRng.Next(90, [int][Math]::Max(120, $sw - 90 - $sz))
+                $by = $script:FxRng.Next(26, [int][Math]::Max(40, $sh * 0.42))
+                $dur = $script:FxRng.Next(660, 920)
+                foreach ($side in @(0, 1)) {
+                    $hp = New-Object System.Windows.Shapes.Path
+                    $hp.Data = if ($side -eq 0) { $script:FxBrokenHeartLeftGeo } else { $script:FxBrokenHeartRightGeo }
+                    $hp.Stretch = 'Uniform'; $hp.Width = $sz; $hp.Height = $sz
+                    $hp.Fill = if ($side -eq 0) { $script:FxBrushes['Ache1'] } else { $script:FxBrushes['Ache2'] }
+                    [System.Windows.Controls.Canvas]::SetLeft($hp, $bx); [System.Windows.Controls.Canvas]::SetTop($hp, $by)
+                    $tr = New-Object System.Windows.Media.TranslateTransform(0, 0)
+                    $hp.RenderTransform = $tr
+                    $null = $fxCanvas.Children.Add($hp)
+                    $splitX = if ($side -eq 0) { -18.0 - ($sz * 0.35) } else { 18.0 + ($sz * 0.35) }
+                    $dropY  = [Math]::Min($sh - $by - $sz - 12, 85.0 + ($sz * 0.8))
+                    $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim 0.0 $splitX $dur $cubicOut))
+                    $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 $dropY $dur $cubicIn))
+                    $hp.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 0.94 0.0 $dur $cubicIn))
+                }
+            }
+            for ($i = 0; $i -lt 6; $i++) {
                 $el = New-Object System.Windows.Shapes.Ellipse
                 $sz = $script:FxRng.Next(4, 8); $el.Width = $sz; $el.Height = $sz + 3
                 $el.Fill = if ($i % 2 -eq 0) { $script:FxBrushes['Ache1'] } else { $script:FxBrushes['Ache2'] }
@@ -6005,9 +6035,118 @@ $startupItem.CheckOnClick = $true; $startupItem.Checked = Test-StartupEnabled
 $startupItem.Add_Click({ Set-StartupEnabled $startupItem.Checked })
 $null = $trayMenu.Items.Add($startupItem)
 
+$updateItem = $trayMenu.Items.Add("Check for Updates (v$($script:AppVersion))")
+$updateItem.Add_Click({ Start-UpdateCheck -Manual })
+
 $exitItem = $trayMenu.Items.Add('Exit')
 $exitItem.Add_Click({ $script:NotifyIcon.Visible = $false; $script:NotifyIcon.Dispose(); $fxWindow.Close(); $subtitleWindow.Close(); $window.Close(); [System.Windows.Application]::Current.Shutdown() })
 $script:NotifyIcon.ContextMenuStrip = $trayMenu
+
+# Live GitHub Release Auto-Updater (non-blocking async check, preserves settings.json & spotify_auth.json)
+$script:PendingUpdateTask   = $null
+$script:PendingUpdateManual = $false
+
+function Start-UpdateCheck([switch]$Manual) {
+    if ($null -ne $script:PendingUpdateTask) { return }
+    try {
+        $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$($script:UpdateRepo)/releases/latest")
+        $req.Headers.TryAddWithoutValidation('User-Agent', "SpotifyMiniPlayer/$($script:AppVersion)") | Out-Null
+        $req.Headers.TryAddWithoutValidation('Accept', 'application/vnd.github+json') | Out-Null
+        $script:PendingUpdateManual = [bool]$Manual
+        $script:PendingUpdateTask   = $script:HttpClient.SendAsync($req)
+    } catch {
+        $script:PendingUpdateTask = $null
+        if ($Manual) {
+            [System.Windows.Forms.MessageBox]::Show("Could not check for updates right now.`r`n$($_.Exception.Message)", 'Spotify Mini Player', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Warning) | Out-Null
+        }
+    }
+}
+
+function Install-LiveUpdate([string]$NewTag) {
+    try {
+        $baseUrl = "https://raw.githubusercontent.com/$($script:UpdateRepo)/main"
+        $files = @('SpotifyMiniPlayer.ps1', 'SpotifyOAuth.ps1', 'Launch Spotify Mini Player.vbs')
+        $staged = @()
+        foreach ($fname in $files) {
+            $url = "$baseUrl/$([Uri]::EscapeDataString($fname))"
+            $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $url)
+            $req.Headers.TryAddWithoutValidation('User-Agent', "SpotifyMiniPlayer/$($script:AppVersion)") | Out-Null
+            $resp = $script:HttpClient.SendAsync($req).Result
+            if (-not $resp.IsSuccessStatusCode) { throw "Failed to download $fname (HTTP $([int]$resp.StatusCode))" }
+            $bytes = $resp.Content.ReadAsByteArrayAsync().Result
+            if ($null -eq $bytes -or $bytes.Length -lt 100) { throw "Downloaded $fname was unexpectedly empty." }
+            $tmpPath = Join-Path $PSScriptRoot "$fname.update_tmp"
+            [System.IO.File]::WriteAllBytes($tmpPath, $bytes)
+            $staged += @{ Name = $fname; Tmp = $tmpPath; Dest = (Join-Path $PSScriptRoot $fname) }
+        }
+        # Verify the downloaded main script parses cleanly BEFORE touching any live file
+        $mainTmp = ($staged | Where-Object { $_.Name -eq 'SpotifyMiniPlayer.ps1' }).Tmp
+        $tk = $null; $pe = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($mainTmp, [ref]$tk, [ref]$pe)
+        if ($pe -and $pe.Count -gt 0) { throw "Downloaded script had a syntax error — update aborted safely." }
+
+        # Swap files cleanly (settings.json and spotify_auth.json are NEVER touched)
+        foreach ($st in $staged) {
+            [System.IO.File]::Copy($st.Tmp, $st.Dest, $true)
+            Remove-Item $st.Tmp -Force -ErrorAction SilentlyContinue
+        }
+
+        $vbsPath = Join-Path $PSScriptRoot 'Launch Spotify Mini Player.vbs'
+        Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$vbsPath`""
+        if ($script:NotifyIcon) { $script:NotifyIcon.Visible = $false; $script:NotifyIcon.Dispose() }
+        $fxWindow.Close(); $subtitleWindow.Close(); $window.Close()
+        [System.Windows.Application]::Current.Shutdown()
+    } catch {
+        Get-ChildItem $PSScriptRoot -Filter '*.update_tmp' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        [System.Windows.Forms.MessageBox]::Show("Update failed safely (your current version was kept):`r`n$($_.Exception.Message)", 'Spotify Mini Player Update', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+    }
+}
+
+function Poll-PendingUpdateCheck {
+    if ($null -eq $script:PendingUpdateTask -or -not $script:PendingUpdateTask.IsCompleted) { return }
+    $task = $script:PendingUpdateTask; $isManual = $script:PendingUpdateManual
+    $script:PendingUpdateTask = $null; $script:PendingUpdateManual = $false
+    if ($task.IsFaulted -or $task.IsCanceled) {
+        if ($isManual) {
+            [System.Windows.Forms.MessageBox]::Show("Could not reach GitHub to check for updates.", 'Spotify Mini Player', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+        }
+        return
+    }
+    try {
+        $resp = $task.Result
+        if (-not $resp.IsSuccessStatusCode) {
+            if ($isManual) { [System.Windows.Forms.MessageBox]::Show("You're on v$($script:AppVersion) (no newer release found).", 'Spotify Mini Player', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null }
+            return
+        }
+        $json = ($resp.Content.ReadAsStringAsync().Result) | ConvertFrom-Json
+        $tag  = [string](Get-JsonProp $json 'tag_name')
+        $verStr = ($tag -replace '^[vV]', '').Trim()
+        if ([string]::IsNullOrWhiteSpace($verStr)) { return }
+        $remoteVer = [Version]$verStr
+        $localVer  = [Version]$script:AppVersion
+        if ($remoteVer -gt $localVer) {
+            $notes = [string](Get-JsonProp $json 'body')
+            if ($notes.Length -gt 380) { $notes = $notes.Substring(0, 380).Trim() + '...' }
+            $prompt = "A new version of Spotify Mini Player ($tag) is available!`r`nYou currently have v$($script:AppVersion).`r`n"
+            if (-not [string]::IsNullOrWhiteSpace($notes)) { $prompt += "`r`nWhat's new:`r`n$notes`r`n" }
+            $prompt += "`r`nDownload and install the update now?`r`n(Your settings and Spotify login will be preserved.)"
+            $ans = [System.Windows.Forms.MessageBox]::Show($prompt, "Update Available ($tag)", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Information)
+            if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) {
+                Install-LiveUpdate $tag
+            }
+        } elseif ($isManual) {
+            [System.Windows.Forms.MessageBox]::Show("You're already on the latest version (v$($script:AppVersion))!", 'Spotify Mini Player', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+        }
+    } catch {}
+}
+
+$script:StartupUpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:StartupUpdateTimer.Interval = [TimeSpan]::FromSeconds(4)
+$script:StartupUpdateTimer.Add_Tick({
+    $script:StartupUpdateTimer.Stop()
+    Start-UpdateCheck
+})
+$script:StartupUpdateTimer.Start()
 
 $script:NotifyIcon.Add_MouseClick({
     param($s, $e)
@@ -6063,6 +6202,7 @@ $pollTimer.Add_Tick({
     }
 
     try {
+        Poll-PendingUpdateCheck
         Poll-PendingLyrics
         if ((Get-Command Poll-AsyncSpotifyApi -ErrorAction SilentlyContinue) -and (Poll-AsyncSpotifyApi)) {
             Update-SpotifyExtraControlsUI

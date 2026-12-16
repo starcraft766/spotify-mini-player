@@ -14,11 +14,14 @@ A sleek, zero-lag, gaming-ready native Windows desktop overlay for the **Spotify
   - **5 Card Styles**: `Album Blur`, `Glass`, `Dark`, `Transparent` (floating HUD), and `Pitch Black` — plus universal **BG Tint** (`0%–100%`) and **Opacity** (`15%–100%`) sliders.
   - **18 Built-in Fonts + Full PC Font Browser**: Switch between *Modern, Gaming HUD, Cinema, Cyber Mono, Bold Poster, Handwritten* and more — or pick any font installed on your Windows PC.
 - **1:1 Word-by-Word Synced Lyrics & Kinetic Word FX**
-  - **True Millisecond Word-by-Word Sync**: Fetches duration-matched **NetEase YRC** word-synced lyrics first, with automatic duration-verified **LRCLIB** fallback (including Enhanced `<mm:ss.xx>` LRC support), locked to Spotify's live clock.
+  - **True Millisecond Word-by-Word Sync (Auto-Uncensored)**: Fetches duration-matched **NetEase YRC** word-synced lyrics first (automatically merging uncensored words from **LRCLIB** while preserving exact millisecond word timestamps), with seamless **LRCLIB** fallback locked to Spotify's live clock.
+  - **Context-Aware Mood FX**: Locally scans each song's lyrics in ~1 ms to detect its vibe (*Hype, Heartbreak, Romantic, Dark, Cosmic, Party, Chill*), dynamically adapting colors, animation speed, verse-vs-chorus energy, and word meanings (e.g., `"heart attack"` / `"broken heart"` splits cracked hearts instead of romantic hearts).
   - **Movie Subtitles Bar**: Separate draggable cinema lyrics window with **4 Size Presets** (`Small`, `Medium`, `Large`, `Cinema`).
-  - **19 Context-Aware Power-Word & Phrase FX Categories** (*Fire, Electric, Love, Ice, Star, Dark, Money, Cosmic, Time, Wind, Toxic, Nature, Hype, Royal, Sound, Desire, Urgent, Heartache, Joy* — 700+ root words & 2,000+ forms, plus multi-word phrases like *"need you"*, *"broken heart"*, *"on fire"* and context disambiguation for words like *"mine"*).
+  - **19 Context-Aware Power-Word & Phrase FX Categories** (*Fire, Electric, Love, Ice, Star, Dark, Money, Cosmic, Time, Wind, Toxic, Nature, Hype, Royal, Sound, Desire, Urgent, Heartache, Joy* — 700+ root words & 2,000+ forms, plus multi-word phrases like *"need you"*, *"heart attack"*, *"broken heart"*, *"on fire"* and context disambiguation for words like *"mine"*).
   - **Combo Escalation**: Repeated triggers (e.g. *"boom, boom, boom"*) stack and scale up to 5× bigger!
-  - **Elastic Bass Beat Bounce**: Real-time 60 FPS audio transient detector bounces a glowing sonic wave & sparks right inside the Movie Subtitles box (or along the bottom floor when subtitles are off), with its own `0%–100%` **Bass FX** scale slider.
+  - **Elastic Bass Beat Bounce**: Real-time 60 FPS audio transient detector bounces a glowing sonic wave & sparks right inside the Movie Subtitles box (or along the bottom screen floor when subtitles are off), with its own `0%–100%` **Bass FX** scale slider.
+- **Built-In Live Auto-Updater**
+  - Checks GitHub Releases asynchronously on startup (and anytime via **System Tray → Check for Updates**) and prompts you before installing — safely preserving your `settings.json` and Spotify login.
 - **Built for Gaming**
   - **Gaming Mode**: Low-GPU profile (`BelowNormal` process priority, zero shader overhead, `WS_EX_NOACTIVATE` so it never steals focus from borderless games).
   - **3-Way Mouse Click-Through**: `Off` | `Auto (Games)` | `Always` — plus smart camera-lock detection (`GetClipCursor`) so moving your in-game camera never accidentally opens Dynamic Island, while in-game menu cursors still work cleanly.
