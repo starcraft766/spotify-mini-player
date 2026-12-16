@@ -3064,7 +3064,11 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
     $script:FxHideTimer.Start()
 }
 
+$script:IsDraggingSubtitle = $false
+$script:IsDraggingWidget   = $false
+
 function Position-SubtitleWindow {
+    if ($script:IsDraggingSubtitle) { return }
     $subtitleWindow.UpdateLayout()
     $w = if ($subtitleWindow.ActualWidth -gt 0) { $subtitleWindow.ActualWidth } else { $subtitleWindow.Width }
     $h = if ($subtitleWindow.ActualHeight -gt 0) { $subtitleWindow.ActualHeight } else { 86 }
@@ -3079,31 +3083,40 @@ function Position-SubtitleWindow {
 }
 
 $subtitleWindow.Add_MouseLeftButtonDown({
+    $script:IsDraggingSubtitle = $true
+    $wasEq = $script:EqRunning
+    if ($wasEq) { Stop-Equalizer }
     try {
         $subtitleWindow.DragMove()
         $script:Settings.SubtitleLeft = [Math]::Round($subtitleWindow.Left, 1)
         $script:Settings.SubtitleTop  = [Math]::Round($subtitleWindow.Top, 1)
         Save-Settings
     } catch {}
+    finally {
+        $script:IsDraggingSubtitle = $false
+        if ($wasEq -and $script:WasPlaying) { Start-Equalizer }
+    }
 })
 
 function Update-SubtitleWindowVisibility {
+    if ($script:IsDraggingSubtitle) { return }
     $useSubtitles = ($script:Settings.SubtitleMode -or ($script:Settings.DynamicIsland -and $script:Settings.ShowLyrics))
     $shouldShow = ($useSubtitles -and $script:WasPlaying -and $script:CurrentLyrics.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($subLine1.Text))
     if ($shouldShow) {
-        Position-SubtitleWindow
+        # Only run layout positioning & Win32 style/topmost setup when transitioning hidden -> visible (never 60x/sec while already visible!)
         if (-not $subtitleWindow.IsVisible) {
+            Position-SubtitleWindow
             $subtitleWindow.Show()
-        }
-        $subtitleWindow.Topmost = $true
-        $shwnd = (New-Object System.Windows.Interop.WindowInteropHelper($subtitleWindow)).Handle
-        if ($shwnd -ne [IntPtr]::Zero) {
-            $autoActive = ($script:Settings.AutoClickThrough -and [Win32Overlay]::IsFullscreenAppFocused($shwnd))
-            $effective  = ($script:Settings.ClickThrough -or $autoActive)
-            [Win32Overlay]::ApplyGamingWindowStyle($shwnd, $effective, $false)
-            [Win32Overlay]::ShowWindow($shwnd, [Win32Overlay]::SW_SHOWNOACTIVATE) | Out-Null
-            [Win32Overlay]::SetWindowPos($shwnd, [Win32Overlay]::HWND_TOPMOST, 0, 0, 0, 0,
-                ([Win32Overlay]::SWP_NOMOVE -bor [Win32Overlay]::SWP_NOSIZE -bor [Win32Overlay]::SWP_NOACTIVATE -bor [Win32Overlay]::SWP_SHOWWINDOW)) | Out-Null
+            $subtitleWindow.Topmost = $true
+            $shwnd = (New-Object System.Windows.Interop.WindowInteropHelper($subtitleWindow)).Handle
+            if ($shwnd -ne [IntPtr]::Zero) {
+                $autoActive = ($script:Settings.AutoClickThrough -and [Win32Overlay]::IsFullscreenAppFocused($shwnd))
+                $effective  = ($script:Settings.ClickThrough -or $autoActive)
+                [Win32Overlay]::ApplyGamingWindowStyle($shwnd, $effective, $false)
+                [Win32Overlay]::ShowWindow($shwnd, [Win32Overlay]::SW_SHOWNOACTIVATE) | Out-Null
+                [Win32Overlay]::SetWindowPos($shwnd, [Win32Overlay]::HWND_TOPMOST, 0, 0, 0, 0,
+                    ([Win32Overlay]::SWP_NOMOVE -bor [Win32Overlay]::SWP_NOSIZE -bor [Win32Overlay]::SWP_NOACTIVATE -bor [Win32Overlay]::SWP_SHOWWINDOW)) | Out-Null
+            }
         }
     } else {
         if ($subtitleWindow.IsVisible) { $subtitleWindow.Hide() }
@@ -3163,6 +3176,7 @@ function Get-LiveSongSecond {
 
 $script:BeatTimer.Add_Tick({
     try {
+    if ($script:IsDraggingSubtitle -or $script:IsDraggingWidget) { return }
     if ((-not $script:IsCardShown -and -not $subtitleWindow.IsVisible) -or -not $script:WasPlaying) { return }
     $peak = [double][SpotifyAudioMixer]::GetSpotifyPeak()
     $script:BeatPhase += 0.14
@@ -5895,6 +5909,9 @@ $window.Add_MouseLeftButtonDown({
         if ($src -is [System.Windows.Controls.Primitives.ButtonBase] -or $src -is [System.Windows.Controls.TextBox] -or $src -eq $artistText -or $src -eq $titleText) { return }
         $src = [System.Windows.Media.VisualTreeHelper]::GetParent($src)
     }
+    $script:IsDraggingWidget = $true
+    $wasEq = $script:EqRunning
+    if ($wasEq) { Stop-Equalizer }
     try {
         $window.DragMove()
         $script:Settings.HasCustomPos = $true
@@ -5902,6 +5919,10 @@ $window.Add_MouseLeftButtonDown({
         $script:Settings.CustomTop    = [Math]::Round($window.Top, 1)
         Save-Settings
     } catch {}
+    finally {
+        $script:IsDraggingWidget = $false
+        if ($wasEq -and $script:WasPlaying) { Start-Equalizer }
+    }
 })
 
 # 200ms intentional-hover dwell timer so brief camera warps never expand the island, while custom in-game cursors open it cleanly
