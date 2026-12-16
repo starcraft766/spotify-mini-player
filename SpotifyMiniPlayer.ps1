@@ -10,7 +10,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.1.1'
+$script:AppVersion = '1.1.2'
 $script:UpdateRepo = 'starcraft766/spotify-mini-player'
 
 # Yield CPU priority to games so the widget never competes with gameplay
@@ -2407,6 +2407,8 @@ $script:WordFxCombo     = 1
 function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
     if ([string]::IsNullOrWhiteSpace($FxType)) { return }
     if (-not $script:Settings.ScreenWordFx -and -not $Force) { return }
+    # In Low-GPU Game Mode during fullscreen games (e.g. Sea of Thieves), skip the 3rd transparent layered FX window for zero DWM lag!
+    if ($script:InFullscreenGame -and $script:Settings.GameModeLowGpu -and -not $Force) { return }
     $cfg = Get-FxIntensityConfig
     $now = [DateTimeOffset]::UtcNow
     $elapsedMs = ($now - $script:LastScreenFxUtc).TotalMilliseconds
@@ -2427,17 +2429,21 @@ function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
     $comboSizeBoost  = 1.0 + (($combo - 1) * 0.28)    # 1.0x -> 1.28x -> 1.56x -> 1.84x -> 2.12x!
     $comboCountBoost = 1.0 + (($combo - 1) * 0.35)    # 1.0x -> 1.35x -> 1.70x -> 2.05x -> 2.40x!
 
-    Ensure-FxWindowReady
-    # Expand stage smoothly on combos so "boom boom boom" bursts visibly bigger across the screen!
-    if ($combo -gt 1) {
-        $wa = [System.Windows.SystemParameters]::WorkArea
-        $fw = [Math]::Min(1440.0, 960.0 + (($combo - 1) * 120.0))
-        $fh = [Math]::Min(440.0,  280.0 + (($combo - 1) * 40.0))
-        $cx = $fxWindow.Left + ($fxWindow.Width / 2.0)
-        $cy = $fxWindow.Top  + ($fxWindow.Height / 2.0)
-        $fxWindow.Width  = $fw; $fxWindow.Height = $fh
-        $fxWindow.Left   = [Math]::Max($wa.Left, [Math]::Min($wa.Right - $fw, $cx - ($fw / 2.0)))
-        $fxWindow.Top    = [Math]::Max($wa.Top,  [Math]::Min($wa.Bottom - $fh, $cy - ($fh / 2.0)))
+    if ($script:InFullscreenGame -and -not $Force) {
+        Ensure-FxWindowReady -OverrideW 760.0 -OverrideH 200.0
+    } else {
+        Ensure-FxWindowReady
+        # Expand stage smoothly on combos so "boom boom boom" bursts visibly bigger across the screen!
+        if ($combo -gt 1) {
+            $wa = [System.Windows.SystemParameters]::WorkArea
+            $fw = [Math]::Min(1440.0, 960.0 + (($combo - 1) * 120.0))
+            $fh = [Math]::Min(440.0,  280.0 + (($combo - 1) * 40.0))
+            $cx = $fxWindow.Left + ($fxWindow.Width / 2.0)
+            $cy = $fxWindow.Top  + ($fxWindow.Height / 2.0)
+            $fxWindow.Width  = $fw; $fxWindow.Height = $fh
+            $fxWindow.Left   = [Math]::Max($wa.Left, [Math]::Min($wa.Right - $fw, $cx - ($fw / 2.0)))
+            $fxWindow.Top    = [Math]::Max($wa.Top,  [Math]::Min($wa.Bottom - $fh, $cy - ($fh / 2.0)))
+        }
     }
 
     # On combo hits, stack new particles briefly instead of wiping the previous hit (capped at 45 for 60fps!)
@@ -2448,7 +2454,8 @@ function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
     $verseChorusMult = if ($script:Settings.ContextMoodFx) {
         if ($script:RollingPeak -lt 0.22) { 0.74 } elseif ($script:RollingPeak -gt 0.55) { 1.18 } else { 1.0 }
     } else { 1.0 }
-    $cMult = [Math]::Min(3.2, $cfg.CountMult * $comboCountBoost * $mood.IntMult * $verseChorusMult)
+    $gameCountCap = if ($script:InFullscreenGame -and -not $Force) { 0.55 } else { 1.0 }
+    $cMult = [Math]::Min(3.2, $cfg.CountMult * $comboCountBoost * $mood.IntMult * $verseChorusMult * $gameCountCap)
     $sMult = [Math]::Min(2.3, $cfg.SizeMult  * $comboSizeBoost  * (0.85 + ($mood.IntMult * 0.15)))
     $cubicOut = New-Object System.Windows.Media.Animation.CubicEase
     $cubicOut.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
@@ -2864,7 +2871,7 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
     $now = [DateTimeOffset]::UtcNow
     $elapsedMs = ($now - $script:LastDrumFxUtc).TotalMilliseconds
     $isDrumChain = ($elapsedMs -lt 1600)
-    $cdMs = if ($isDrumChain) { 460 } else { [Math]::Max(550, [int][Math]::Round($cfg.CooldownMs * 0.90)) }
+    $cdMs = if ($script:InFullscreenGame -and -not $Force) { 750 } elseif ($isDrumChain) { 460 } else { [Math]::Max(550, [int][Math]::Round($cfg.CooldownMs * 0.90)) }
     if (-not $Force -and ($elapsedMs -lt $cdMs)) { return }
     $script:LastDrumFxUtc = $now
 
@@ -2934,8 +2941,9 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
         $iasc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 0.12 0.92 340 $backOut))
         $inArc.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim ([Math]::Min(0.95, 0.30 + ($bScale * 0.65))) 0.0 460 $cubicOut))
 
-        # 3) Clean Bouncing Inner Sparks (count & bounce height scaled directly by BassFxScale!)
+        # 3) Clean Bouncing Inner Sparks (count & bounce height scaled directly by BassFxScale; lighter in fullscreen games!)
         $inCount = [Math]::Max(2, [int][Math]::Round(2 + ($bScale * 8 * $dBoost)))
+        if ($script:InFullscreenGame -and -not $Force) { $inCount = [Math]::Min(3, $inCount) }
         for ($i = 0; $i -lt $inCount; $i++) {
             $p = New-Object System.Windows.Shapes.Path
             $p.Data = if ($i % 3 -eq 0) { $script:FxStarGeo } else { $script:FxDiamondGeo }
@@ -3135,16 +3143,23 @@ function Update-CardClip {
 }
 $cardInnerGrid.Add_SizeChanged({ Update-CardClip })
 
-# Animation helper
+# Animation helper (automatically drops to 30fps during fullscreen games / Low-GPU Game Mode to protect DirectX frame pacing)
 function New-EaseAnim([double]$From, [double]$To, [int]$DurationMs, $Ease) {
     $anim = New-Object System.Windows.Media.Animation.DoubleAnimation
     $anim.From = $From; $anim.To = $To
     $anim.Duration = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds($DurationMs))
     if ($null -ne $Ease) { $anim.EasingFunction = $Ease }
-    # Full 60fps for butter-smooth slides, drops, and fades
-    [System.Windows.Media.Animation.Timeline]::SetDesiredFrameRate($anim, 60)
+    $fps = if ($script:InFullscreenGame -or $script:Settings.GameModeLowGpu) { 30 } else { 60 }
+    [System.Windows.Media.Animation.Timeline]::SetDesiredFrameRate($anim, $fps)
     return $anim
 }
+
+$script:InFullscreenGame    = $false
+$script:LastMainEffClick    = $null
+$script:LastMainCustomState = $null
+$script:LastSubEffClick     = $null
+$script:LastTopmostPinUtc   = [DateTimeOffset]::MinValue
+$script:LastSubGlowProg     = -1.0
 
 # Real-Time 60fps Audio-Synced Beat & Transient Engine (~8ms avg latency to Spotify audio buffer!)
 $script:BeatTimer = New-Object System.Windows.Threading.DispatcherTimer
@@ -3190,20 +3205,23 @@ $script:BeatTimer.Add_Tick({
         Trigger-DrumHitFx $peak
     }
 
-    # Drive 7 main spectrum bars + 5 micro pill bars with silky 60fps interpolation
+    # Drive ONLY visible spectrum bars (skip hidden 7 card bars in Island mode, skip hidden 5 island bars in Card mode!)
     for ($i = 0; $i -lt 7; $i++) {
         $wave = 0.78 + 0.22 * [Math]::Sin($script:BeatPhase + ($i * 1.15))
         $target = [Math]::Min(1.0, [Math]::Max(0.18, ($peak * 1.35 * $script:BandWeights[$i] * $wave) + 0.16))
         $cur = $script:BarLevels[$i]
         $next = if ($target -gt $cur) { $cur + (($target - $cur) * 0.36) } else { $cur + (($target - $cur) * 0.11) }
         $script:BarLevels[$i] = $next
-        $eqScales[$i].ScaleY = $next
-        if ($i -ge 1 -and $i -le 5) {
-            $microScales[$i - 1].ScaleY = $next
+        if ($script:IsCardShown) {
+            if ($script:IsMicroMode) {
+                if ($i -ge 1 -and $i -le 5) { $microScales[$i - 1].ScaleY = $next }
+            } else {
+                $eqScales[$i].ScaleY = $next
+            }
         }
     }
 
-    # 60fps Pure-Clock Lyric Line & Word Spotlight (locked directly to Spotify's 6ms clock — zero artificial drift!)
+    # Pure-Clock Lyric Line & Word Spotlight (locked directly to Spotify's 6ms clock — zero artificial drift!)
     if ($script:CurrentLyrics.Count -gt 0 -and ($script:Settings.ShowLyrics -or $script:Settings.SubtitleMode)) {
         $livePos = Get-LiveSongSecond
         Render-LyricsAtSecond $livePos
@@ -3213,8 +3231,13 @@ $script:BeatTimer.Add_Tick({
             $span = [Math]::Max(0.45, ($script:CurrentLyricEndSec - $script:CurrentLyricStartSec))
             $kProg = [Math]::Min(1.0, [Math]::Max(0.0, ($livePos - $script:CurrentLyricStartSec) / $span))
 
-            if ($subtitleWindow.IsVisible) { $subLyricGlowScale.ScaleX = [Math]::Max(0.04, $kProg) }
-            if ($lyricsSection.Visibility -eq [System.Windows.Visibility]::Visible) {
+            # Avoid dirty-rect invalidating the full 1180px Cinema Subtitle Window 60x/sec over fullscreen games!
+            $progStep = if ($script:InFullscreenGame -or $script:Settings.GameModeLowGpu) { 0.08 } else { 0.015 }
+            if ($subtitleWindow.IsVisible -and [Math]::Abs($kProg - $script:LastSubGlowProg) -ge $progStep) {
+                $script:LastSubGlowProg = $kProg
+                $subLyricGlowScale.ScaleX = [Math]::Max(0.04, $kProg)
+            }
+            if ($script:IsCardShown -and -not $script:IsMicroMode -and $lyricsSection.Visibility -eq [System.Windows.Visibility]::Visible) {
                 $lyricBarScale.ScaleY = [Math]::Min(1.12, 0.78 + ($peak * 0.38))
             }
 
@@ -3234,8 +3257,8 @@ $script:BeatTimer.Add_Tick({
         }
     }
 
-    # Subtle beat-synced pulse on the album art halo (skipped in Low-GPU Game Mode)
-    if (-not $script:Settings.GameModeLowGpu -and -not $script:IsMicroMode) {
+    # Subtle beat-synced pulse on the album art halo (skipped in fullscreen games & Low-GPU Game Mode)
+    if (-not $script:InFullscreenGame -and -not $script:Settings.GameModeLowGpu -and -not $script:IsMicroMode -and $script:IsCardShown) {
         $halo = 0.95 + ($peak * 0.16)
         $artGlowScale.ScaleX = $halo
         $artGlowScale.ScaleY = $halo
@@ -3327,21 +3350,45 @@ function Pause-AutoHideBar {
 function Update-EffectiveClickThrough {
     $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
     $cameraLocked = [Win32Overlay]::IsCameraLocked()
+    $now = [DateTimeOffset]::UtcNow
     if ($hwnd -ne [IntPtr]::Zero) {
-        $autoActive = ($script:Settings.AutoClickThrough -and [Win32Overlay]::IsFullscreenAppFocused($hwnd))
-        # Click-through only when user enabled it OR 3D game has locked the mouse to a tiny camera-capture box
+        $inGameNow = [Win32Overlay]::IsFullscreenAppFocused($hwnd)
+        # Auto-throttle BeatTimer to 33ms (30fps) during fullscreen DirectX games (e.g. Sea of Thieves) so DWM stays buttery smooth!
+        if ($inGameNow -ne $script:InFullscreenGame) {
+            $script:InFullscreenGame = $inGameNow
+            $targetMs = if ($inGameNow -or $script:Settings.GameModeLowGpu) { 33 } else { 16 }
+            $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($targetMs)
+            # Re-pin topmost once on game focus transition
+            [Win32Overlay]::SetWindowPos($hwnd, [Win32Overlay]::HWND_TOPMOST, 0, 0, 0, 0,
+                ([Win32Overlay]::SWP_NOMOVE -bor [Win32Overlay]::SWP_NOSIZE -bor [Win32Overlay]::SWP_NOACTIVATE)) | Out-Null
+            $script:LastTopmostPinUtc = $now
+        } elseif ($inGameNow -and ($now - $script:LastTopmostPinUtc).TotalSeconds -ge 6.0) {
+            # Gentle 6s topmost heartbeat instead of 4x/sec DWM Z-order flushes!
+            [Win32Overlay]::SetWindowPos($hwnd, [Win32Overlay]::HWND_TOPMOST, 0, 0, 0, 0,
+                ([Win32Overlay]::SWP_NOMOVE -bor [Win32Overlay]::SWP_NOSIZE -bor [Win32Overlay]::SWP_NOACTIVATE)) | Out-Null
+            $script:LastTopmostPinUtc = $now
+        }
+
+        $autoActive = ($script:Settings.AutoClickThrough -and $inGameNow)
         $effective = (($script:Settings.ClickThrough -or $autoActive -or $cameraLocked) -and -not $script:IsCustomizing)
-        [Win32Overlay]::ApplyGamingWindowStyle($hwnd, $effective, $script:IsCustomizing)
-        # Keep Dynamic Island gently pinned topmost over borderless games without stealing focus
-        [Win32Overlay]::SetWindowPos($hwnd, [Win32Overlay]::HWND_TOPMOST, 0, 0, 0, 0,
-            ([Win32Overlay]::SWP_NOMOVE -bor [Win32Overlay]::SWP_NOSIZE -bor [Win32Overlay]::SWP_NOACTIVATE)) | Out-Null
+        # ONLY call SetWindowLong when click-through or customize state actually changed (zero periodic DWM stutter!)
+        if ($effective -ne $script:LastMainEffClick -or $script:IsCustomizing -ne $script:LastMainCustomState) {
+            $script:LastMainEffClick    = $effective
+            $script:LastMainCustomState = $script:IsCustomizing
+            [Win32Overlay]::ApplyGamingWindowStyle($hwnd, $effective, $script:IsCustomizing)
+        }
     }
     if ($subtitleWindow.IsVisible) {
         $shwnd = (New-Object System.Windows.Interop.WindowInteropHelper($subtitleWindow)).Handle
         if ($shwnd -ne [IntPtr]::Zero) {
-            $inGame = [Win32Overlay]::IsFullscreenAppFocused($shwnd)
-            [Win32Overlay]::ApplyGamingWindowStyle($shwnd, ($script:Settings.ClickThrough -or $inGame -or $cameraLocked), $false)
+            $subEff = ($script:Settings.ClickThrough -or $script:InFullscreenGame -or $cameraLocked)
+            if ($subEff -ne $script:LastSubEffClick) {
+                $script:LastSubEffClick = $subEff
+                [Win32Overlay]::ApplyGamingWindowStyle($shwnd, $subEff, $false)
+            }
         }
+    } else {
+        $script:LastSubEffClick = $null
     }
 }
 
@@ -5303,6 +5350,7 @@ $lyricsToggleRow.Add_MouseLeftButtonDown({ param($s, $e); $e.Handled = $true; Se
 function Set-GameMode([bool]$Enabled) {
     $script:Settings.GameModeLowGpu = $Enabled
     Save-Settings
+    $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($(if ($Enabled -or $script:InFullscreenGame) { 33 } else { 16 }))
     if ($script:TrayGameModeItem) { $script:TrayGameModeItem.Checked = $Enabled }
     Stop-Equalizer
     if ($script:WasPlaying -and $script:IsCardShown) { Start-Equalizer }
@@ -5618,19 +5666,21 @@ function Sync-SpotifyTimeline($Session, [switch]$Force) {
 function Render-ProgressFromTimeline {
     if ($script:IsSeekingProgress) { return }
     $dur = $script:TrackDuration
-    if ($dur.TotalSeconds -le 0) {
-        Set-ProgressBarVisual 0.0; $elapsedTimeText.Text = '0:00'; $totalTimeText.Text = '0:00'; return
+    if ($script:IsCardShown -and -not $script:IsMicroMode) {
+        if ($dur.TotalSeconds -le 0) {
+            Set-ProgressBarVisual 0.0; $elapsedTimeText.Text = '0:00'; $totalTimeText.Text = '0:00'; return
+        }
+        $pos = $script:TrackBasePosition
+        if ($script:WasPlaying) {
+            $delta = ([DateTimeOffset]::UtcNow - $script:TrackBaseTimeUtc)
+            if ($delta.TotalSeconds -gt 0 -and $delta.TotalSeconds -lt 3600) { $pos = $pos.Add($delta) }
+        }
+        if ($pos -gt $dur) { $pos = $dur }
+        if ($pos -lt [TimeSpan]::Zero) { $pos = [TimeSpan]::Zero }
+        Set-ProgressBarVisual ($pos.TotalSeconds / $dur.TotalSeconds)
+        $elapsedTimeText.Text = Format-TimeSpanShort $pos
+        $totalTimeText.Text   = Format-TimeSpanShort $dur
     }
-    $pos = $script:TrackBasePosition
-    if ($script:WasPlaying) {
-        $delta = ([DateTimeOffset]::UtcNow - $script:TrackBaseTimeUtc)
-        if ($delta.TotalSeconds -gt 0 -and $delta.TotalSeconds -lt 3600) { $pos = $pos.Add($delta) }
-    }
-    if ($pos -gt $dur) { $pos = $dur }
-    if ($pos -lt [TimeSpan]::Zero) { $pos = [TimeSpan]::Zero }
-    Set-ProgressBarVisual ($pos.TotalSeconds / $dur.TotalSeconds)
-    $elapsedTimeText.Text = Format-TimeSpanShort $pos
-    $totalTimeText.Text   = Format-TimeSpanShort $dur
     Render-LyricsAtSecond (Get-LiveSongSecond)
 }
 
