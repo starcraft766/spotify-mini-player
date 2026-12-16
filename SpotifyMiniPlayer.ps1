@@ -4245,6 +4245,190 @@ function Request-LyricsForTrack([string]$Title, [string]$Artist, [string]$TrackK
     }
 }
 
+function Test-HasCensoredLyrics($Lines) {
+    foreach ($ln in @($Lines)) {
+        if ($ln -and $ln.Text -and ($ln.Text -match '\*')) { return $true }
+    }
+    return $false
+}
+
+function Unmask-CensoredWord([string]$Token, [string]$PrevWord = '', [string]$NextWord = '') {
+    if ($Token -notmatch '\*') { return $Token }
+    if ($Token -notmatch '^([^a-zA-Z\*]*)([a-zA-Z\*]+)([^a-zA-Z\*]*)$') { return $Token }
+    $lead = $Matches[1]; $core = $Matches[2]; $trail = $Matches[3]
+    $isCap = ($core.Length -gt 0 -and [char]::IsUpper($core[0]))
+    $low = $core.ToLowerInvariant()
+    $pLow = ($PrevWord -replace '[^a-zA-Z'']', '').ToLowerInvariant()
+    $nLow = ($NextWord -replace '[^a-zA-Z'']', '').ToLowerInvariant()
+
+    $restored = $null
+    # 1) Partially masked words (e.g. f**k, sh*t, b***h, f***ing, m*****f***er)
+    if ($low -match '^f\*+k$')          { $restored = 'fuck' }
+    elseif ($low -match '^f\*+ks$')     { $restored = 'fucks' }
+    elseif ($low -match '^f\*+ked$')    { $restored = 'fucked' }
+    elseif ($low -match '^f\*+k?ing$')  { $restored = 'fucking' }
+    elseif ($low -match '^f\*+k?in$')   { $restored = 'fuckin' }
+    elseif ($low -match '^f\*+k?er$')   { $restored = 'fucker' }
+    elseif ($low -match '^f\*+k?ers$')  { $restored = 'fuckers' }
+    elseif ($low -match '^m\*+f\*+er$') { $restored = 'motherfucker' }
+    elseif ($low -match '^m\*+f\*+ers$'){ $restored = 'motherfuckers' }
+    elseif ($low -match '^m\*+f\*+ing$'){ $restored = 'motherfucking' }
+    elseif ($low -match '^s[h\*]\*+t$') { $restored = 'shit' }
+    elseif ($low -match '^s[h\*]\*+ts$'){ $restored = 'shits' }
+    elseif ($low -match '^s[h\*]\*+ty$'){ $restored = 'shitty' }
+    elseif ($low -match '^b\*+ch$')     { $restored = 'bitch' }
+    elseif ($low -match '^b\*+ches$')   { $restored = 'bitches' }
+    elseif ($low -match '^b\*+s\*+t$')  { $restored = 'bullshit' }
+    elseif ($low -match '^b\*+tard$')   { $restored = 'bastard' }
+    elseif ($low -match '^a\*+$' -and $low.Length -eq 3) { $restored = 'ass' }
+    elseif ($low -match '^a\*+hole$')   { $restored = 'asshole' }
+    elseif ($low -match '^a\*+holes$')  { $restored = 'assholes' }
+    elseif ($low -match '^d\*+n$')      { $restored = 'damn' }
+    elseif ($low -match '^g\*+d\*+n$')  { $restored = 'goddamn' }
+    elseif ($low -match '^h\*+l$' -and $low.Length -eq 4) { $restored = 'hell' }
+    elseif ($low -match '^c\*+t$' -and $low.Length -eq 4) { $restored = 'cunt' }
+    elseif ($low -match '^d\*+k$' -and $low.Length -eq 4) { $restored = 'dick' }
+    elseif ($low -match '^c\*+k$' -and $low.Length -eq 4) { $restored = 'cock' }
+    elseif ($low -match '^p\*+sy$')     { $restored = 'pussy' }
+    elseif ($low -match '^p\*+s$' -and $low.Length -eq 4) { $restored = 'piss' }
+    elseif ($low -match '^w\*+re$')     { $restored = 'whore' }
+    elseif ($low -match '^s\*+ut$')     { $restored = 'slut' }
+    elseif ($low -match '^n\*+a$' -and $low.Length -eq 5) { $restored = 'nigga' }
+    elseif ($low -match '^n\*+as$' -and $low.Length -eq 6){ $restored = 'niggas' }
+    elseif ($low -match '^\*+$') {
+        # 2) Pure-asterisk masks (e.g. NetEase **** / *******) when LRCLIB doesn't have that line
+        if ($low.Length -eq 7) {
+            if ($pLow -in @('it''s','its','would','so','that','the','a','this','be','are','is','was','were','just','too','still','really','got','you','i''m','im','we')) {
+                $restored = 'fucking'
+            }
+        } elseif ($low.Length -eq 4) {
+            if ($pLow -in @('the','as','what','who','why','how','where','don''t','dont','give','a','to','no')) {
+                $restored = 'fuck'
+            } elseif ($pLow -in @('my','this','that','some','bull','talk','talking','talkin','real','holy','deep','same','old')) {
+                $restored = 'shit'
+            } elseif ($nLow -in @('up','off','out','with','around','you','me','em','them','it','that','this')) {
+                $restored = 'fuck'
+            }
+        } elseif ($low.Length -eq 5) {
+            if ($pLow -in @('a','little','bad','dumb','stupid','you','that','my','ya','your','crazy')) {
+                $restored = 'bitch'
+            }
+        } elseif ($low.Length -eq 3) {
+            if ($pLow -in @('my','your','his','her','their','that','this','bad','dumb','broke','lazy','smart','kick','kiss','eat')) {
+                $restored = 'ass'
+            }
+        }
+    }
+
+    if (-not $restored) { return $Token }
+    if ($isCap) { $restored = $restored.Substring(0, 1).ToUpperInvariant() + $restored.Substring(1) }
+    return "$lead$restored$trail"
+}
+
+function Uncensor-LyricsWithReference($TargetLines, $RefLines) {
+    $refArr = @($RefLines)
+    $changed = $false
+    foreach ($ln in @($TargetLines)) {
+        if (-not $ln -or -not $ln.Text -or ($ln.Text -notmatch '\*')) { continue }
+        $yWords = @($ln.Text -split '\s+' | Where-Object { $_ -ne '' })
+        if ($yWords.Count -eq 0) { continue }
+
+        # Find best uncensored reference line (by timestamp proximity + shared non-censored words)
+        $bestRefWords = $null
+        $bestScore = -1.0
+        $yCleanSet = @{}
+        foreach ($yw in $yWords) {
+            if ($yw -notmatch '\*') {
+                $c = ($yw -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
+                if ($c.Length -ge 2) { $yCleanSet[$c] = $true }
+            }
+        }
+        foreach ($rl in $refArr) {
+            if (-not $rl -or -not $rl.Text -or ($rl.Text -match '\*')) { continue }
+            $rWords = @($rl.Text -split '\s+' | Where-Object { $_ -ne '' })
+            if ($rWords.Count -eq 0) { continue }
+            $timeScore = 0.0
+            if ($rl.PSObject.Properties['TimeSec'] -and $ln.PSObject.Properties['TimeSec']) {
+                $dt = [Math]::Abs([double]$rl.TimeSec - [double]$ln.TimeSec)
+                if ($dt -le 3.0) { $timeScore = 3.0 - $dt }
+            }
+            $overlap = 0
+            foreach ($rw in $rWords) {
+                $rc = ($rw -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
+                if ($rc.Length -ge 2 -and $yCleanSet.ContainsKey($rc)) { $overlap++ }
+            }
+            $score = ($overlap * 2.0) + $timeScore
+            if ($overlap -ge 2 -and $score -gt $bestScore) {
+                $bestScore = $score
+                $bestRefWords = $rWords
+            }
+        }
+
+        $lineChanged = $false
+        for ($i = 0; $i -lt $yWords.Count; $i++) {
+            $tok = $yWords[$i]
+            if ($tok -notmatch '\*') { continue }
+            $prevW = if ($i -gt 0) { $yWords[$i - 1] } else { '' }
+            $nextW = if (($i + 1) -lt $yWords.Count) { $yWords[$i + 1] } else { '' }
+            $replacement = $null
+
+            # Try exact slot or neighbor match from uncensored reference line
+            if ($null -ne $bestRefWords) {
+                $pClean = ($prevW -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
+                $nClean = ($nextW -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
+                $lead = ''; $trail = ''
+                if ($tok -match '^([^a-zA-Z\*]*)([a-zA-Z\*]+)([^a-zA-Z\*]*)$') { $lead = $Matches[1]; $trail = $Matches[3] }
+
+                $candWord = $null
+                # 1) Exact neighbor bracket match (prev + next)
+                for ($j = 0; $j -lt $bestRefWords.Count; $j++) {
+                    $rp = if ($j -gt 0) { ($bestRefWords[$j - 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
+                    $rn = if (($j + 1) -lt $bestRefWords.Count) { ($bestRefWords[$j + 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
+                    if (($pClean -ne '' -and $rp -eq $pClean) -and ($nClean -ne '' -and $rn -eq $nClean)) {
+                        $candWord = $bestRefWords[$j]; break
+                    }
+                }
+                # 2) Single neighbor + close index match
+                if (-not $candWord) {
+                    for ($j = [Math]::Max(0, $i - 2); $j -le [Math]::Min($bestRefWords.Count - 1, $i + 2); $j++) {
+                        $rp = if ($j -gt 0) { ($bestRefWords[$j - 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
+                        $rn = if (($j + 1) -lt $bestRefWords.Count) { ($bestRefWords[$j + 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
+                        if (($pClean -ne '' -and $rp -eq $pClean) -or ($nClean -ne '' -and $rn -eq $nClean)) {
+                            $candWord = $bestRefWords[$j]; break
+                        }
+                    }
+                }
+                # 3) Same word count -> exact positional match
+                if (-not $candWord -and $bestRefWords.Count -eq $yWords.Count) {
+                    $candWord = $bestRefWords[$i]
+                }
+
+                if ($candWord -and ($candWord -notmatch '\*')) {
+                    $cleanCand = $candWord -replace '^[^a-zA-Z0-9'']+|[^a-zA-Z0-9'']+$', ''
+                    if ($cleanCand) { $replacement = "$lead$cleanCand$trail" }
+                }
+            }
+
+            # Fallback pattern unmasker if LRCLIB didn't have this line
+            if (-not $replacement) {
+                $fallback = Unmask-CensoredWord $tok $prevW $nextW
+                if ($fallback -ne $tok) { $replacement = $fallback }
+            }
+
+            if ($replacement -and $replacement -ne $tok) {
+                $yWords[$i] = $replacement
+                $lineChanged = $true
+            }
+        }
+
+        if ($lineChanged) {
+            $ln.Text = ($yWords -join ' ')
+            $changed = $true
+        }
+    }
+    return $changed
+}
+
 function Poll-PendingLyrics {
     if ($null -eq $script:PendingLyricsTask -or -not $script:PendingLyricsTask.IsCompleted) { return }
     $task = $script:PendingLyricsTask; $key = $script:PendingLyricsKey; $stage = $script:PendingLyricsStage; $query = $script:PendingLyricsQuery
@@ -4252,7 +4436,49 @@ function Poll-PendingLyrics {
 
     if ($key -ne $script:CurrentLyricsTrack) { return }
 
+    # Background uncensor pass for NetEase YRC lyrics (merges uncensored words from LRCLIB while keeping 1:1 YRC WordTimes!)
+    if ($stage -eq 'yrc_uncensor' -or $stage -eq 'yrc_uncensor_search') {
+        $refLines = @()
+        if (-not $task.IsFaulted -and -not $task.IsCanceled) {
+            try {
+                $json = $task.Result | ConvertFrom-Json
+                if ($stage -eq 'yrc_uncensor') {
+                    $synced = Get-JsonProp $json 'syncedLyrics'
+                    $plain  = Get-JsonProp $json 'plainLyrics'
+                    if ($synced) { $refLines = @(Parse-LrcLyrics $synced) }
+                    elseif ($plain) {
+                        $refLines = @($plain -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [pscustomobject]@{ Text = $_.Trim() } })
+                    }
+                } else {
+                    foreach ($item in @($json)) {
+                        $synced = Get-JsonProp $item 'syncedLyrics'
+                        $plain  = Get-JsonProp $item 'plainLyrics'
+                        if ($synced -and ($synced -notmatch '\*')) { $refLines = @(Parse-LrcLyrics $synced); break }
+                        if ($plain  -and ($plain  -notmatch '\*')) {
+                            $refLines = @($plain -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [pscustomobject]@{ Text = $_.Trim() } }); break
+                        }
+                    }
+                }
+            } catch {}
+        }
+        if ($refLines.Count -eq 0 -and $stage -eq 'yrc_uncensor') {
+            $searchUrl = "https://lrclib.net/api/search?q=$([Uri]::EscapeDataString($query))"
+            $script:PendingLyricsKey = $key; $script:PendingLyricsStage = 'yrc_uncensor_search'; $script:PendingLyricsQuery = $query
+            try { $script:PendingLyricsTask = $script:HttpClient.GetStringAsync($searchUrl); return } catch { $script:PendingLyricsTask = $null }
+        }
+        $existing = if ($script:LyricsCache.ContainsKey($key)) { $script:LyricsCache[$key] } else { $script:CurrentLyrics }
+        if ($existing -and @($existing).Count -gt 0) {
+            $didChange = Uncensor-LyricsWithReference $existing $refLines
+            if ($didChange -and $key -eq $script:CurrentLyricsTrack) {
+                $script:LastLyricIndex = -99
+                Render-ProgressFromTimeline
+            }
+        }
+        return
+    }
+
     $parsed = @()
+    $needsLrcUncensor = $false
     if (-not $task.IsFaulted -and -not $task.IsCanceled) {
         try {
             if ($stage -eq 'yrc_search') {
@@ -4288,6 +4514,15 @@ function Poll-PendingLyrics {
                     $yrcStr = Get-JsonProp $yrcObj 'lyric'
                     if (-not [string]::IsNullOrWhiteSpace($yrcStr)) {
                         $parsed = @(Parse-YrcLyrics $yrcStr)
+                        if (Test-HasCensoredLyrics $parsed) {
+                            # First try NetEase's own LRC track if it is uncensored, then schedule LRCLIB uncensor merge
+                            $lrcObj = Get-JsonProp $json 'lrc'
+                            $lrcStr = Get-JsonProp $lrcObj 'lyric'
+                            if (-not [string]::IsNullOrWhiteSpace($lrcStr) -and ($lrcStr -notmatch '\*')) {
+                                [void](Uncensor-LyricsWithReference $parsed (Parse-LrcLyrics $lrcStr))
+                            }
+                            if (Test-HasCensoredLyrics $parsed) { $needsLrcUncensor = $true }
+                        }
                     }
                 }
             } elseif ($stage -eq 'get') {
@@ -4296,7 +4531,10 @@ function Poll-PendingLyrics {
                 $gotDur = Get-JsonProp $json 'duration'
                 $targetDur = $script:TrackDuration.TotalSeconds
                 $durOk = ($targetDur -le 5 -or $null -eq $gotDur -or [Math]::Abs([double]$gotDur - $targetDur) -le 4.5)
-                if ($synced -and $durOk) { $parsed = @(Parse-LrcLyrics $synced) }
+                if ($synced -and $durOk) {
+                    $parsed = @(Parse-LrcLyrics $synced)
+                    if (Test-HasCensoredLyrics $parsed) { [void](Uncensor-LyricsWithReference $parsed @()) }
+                }
             } elseif ($stage -eq 'search') {
                 $json = $task.Result | ConvertFrom-Json
                 if ($null -ne $json) {
@@ -4319,6 +4557,7 @@ function Poll-PendingLyrics {
                         }
                     }
                     $parsed = $bestParsed
+                    if (Test-HasCensoredLyrics $parsed) { [void](Uncensor-LyricsWithReference $parsed @()) }
                 }
             }
         } catch {}
@@ -4346,6 +4585,12 @@ function Poll-PendingLyrics {
         }
         Update-LyricsVisibility
         Render-ProgressFromTimeline
+    }
+
+    # If YRC had censored asterisks, seamlessly fetch uncensored words from LRCLIB in the background!
+    if ($needsLrcUncensor -and $parsed.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($script:PendingLrcGetUrl)) {
+        $script:PendingLyricsKey = $key; $script:PendingLyricsStage = 'yrc_uncensor'; $script:PendingLyricsQuery = $query
+        try { $script:PendingLyricsTask = $script:HttpClient.GetStringAsync($script:PendingLrcGetUrl) } catch { $script:PendingLyricsTask = $null }
     }
 }
 
