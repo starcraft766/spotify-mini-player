@@ -2974,6 +2974,7 @@ function Get-LiveSongSecond {
 }
 
 $script:BeatTimer.Add_Tick({
+    try {
     if ((-not $script:IsCardShown -and -not $subtitleWindow.IsVisible) -or -not $script:WasPlaying) { return }
     $peak = [double][SpotifyAudioMixer]::GetSpotifyPeak()
     $script:BeatPhase += 0.14
@@ -3037,6 +3038,7 @@ $script:BeatTimer.Add_Tick({
         $artGlowScale.ScaleX = $halo
         $artGlowScale.ScaleY = $halo
     }
+    } catch {}
 })
 
 function Start-Equalizer {
@@ -3934,26 +3936,40 @@ $subSizeCinemaBtn.Add_Click({ Apply-SubtitleSize 'Cinema' })
 
 function Apply-WidgetFont([string]$FontName) {
     if ([string]::IsNullOrWhiteSpace($FontName)) { return }
-    $script:Settings.FontFamily = $FontName
-    Save-Settings
-    $ff = New-Object System.Windows.Media.FontFamily($FontName)
-    $window.FontFamily         = $ff
-    $subtitleWindow.FontFamily = $ff
-    foreach ($item in $script:CurrentWordItems) {
-        $item.CardTb.FontFamily = $ff
-        $item.SubTb.FontFamily  = $ff
-    }
-    if ($fontHeaderText) { $fontHeaderText.Text = "FONT STYLE ($FontName)" }
-    Update-PillHighlights
-    Position-SubtitleWindow
+    try {
+        $ff = New-Object System.Windows.Media.FontFamily($FontName)
+        $script:Settings.FontFamily = $FontName
+        Save-Settings
+        $window.FontFamily         = $ff
+        $subtitleWindow.FontFamily = $ff
+        foreach ($item in $script:CurrentWordItems) {
+            if ($item -and $item.CardTb) { $item.CardTb.FontFamily = $ff }
+            if ($item -and $item.SubTb)  { $item.SubTb.FontFamily  = $ff }
+        }
+        if ($fontHeaderText) { $fontHeaderText.Text = "FONT STYLE ($FontName)" }
+        Update-PillHighlights
+        Position-SubtitleWindow
+    } catch {}
 }
 
 $browseFontBtn.Add_Click({
     $fd = New-Object System.Windows.Forms.FontDialog
-    $fd.ShowEffects = $false
-    try { $fd.Font = New-Object System.Drawing.Font($script:Settings.FontFamily, 12) } catch {}
-    if ($fd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK -and $null -ne $fd.Font) {
-        Apply-WidgetFont $fd.Font.Name
+    try {
+        $fd.ShowEffects      = $false
+        $fd.FontMustExist    = $true
+        $fd.AllowVectorFonts = $false
+        $fd.AllowScriptChange = $false
+        try { $fd.Font = New-Object System.Drawing.Font($script:Settings.FontFamily, 12) } catch {}
+        if ($fd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK -and $null -ne $fd.Font) {
+            Apply-WidgetFont $fd.Font.Name
+        }
+    } catch {
+        try {
+            $logLine = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] FontDialog error: $($_.Exception.Message)"
+            Add-Content -Path (Join-Path $PSScriptRoot 'crash.log') -Value $logLine -ErrorAction SilentlyContinue
+        } catch {}
+    } finally {
+        try { $fd.Dispose() } catch {}
     }
 })
 
@@ -5608,27 +5624,29 @@ $pollTimer.Add_Tick({
         return
     }
 
-    Poll-PendingLyrics
-    if ((Get-Command Poll-AsyncSpotifyApi -ErrorAction SilentlyContinue) -and (Poll-AsyncSpotifyApi)) {
-        Update-SpotifyExtraControlsUI
-        if (-not $script:IsDraggingVolume -and $script:LastSyncedApiVol -ge 0) {
-            Set-VolumeBarVisual ($script:LastSyncedApiVol / 100.0) ($script:LastSyncedApiVol -eq 0)
-        }
-        # Dual-Clock Anchor: lock directly to Spotify Web API's exact RTT-compensated progress_ms (never overwritten by stale SMTC!)
-        if ($script:ApiProgressMs -ge 0 -and $null -ne $script:ApiProgressSw -and $script:WasPlaying) {
-            $apiSec = ($script:ApiProgressMs + $script:ApiProgressSw.ElapsedMilliseconds) / 1000.0
-            $smtcSec = Get-RawSongSecond
-            if ([Math]::Abs($apiSec - $smtcSec) -gt 0.12 -and [Math]::Abs($apiSec - $smtcSec) -lt 15.0) {
-                $script:TrackBasePosition   = [TimeSpan]::FromSeconds($apiSec)
-                $script:TrackBaseTimeUtc    = [DateTimeOffset]::UtcNow
-                $script:ApiClockAnchoredUtc = [DateTimeOffset]::UtcNow
+    try {
+        Poll-PendingLyrics
+        if ((Get-Command Poll-AsyncSpotifyApi -ErrorAction SilentlyContinue) -and (Poll-AsyncSpotifyApi)) {
+            Update-SpotifyExtraControlsUI
+            if (-not $script:IsDraggingVolume -and $script:LastSyncedApiVol -ge 0) {
+                Set-VolumeBarVisual ($script:LastSyncedApiVol / 100.0) ($script:LastSyncedApiVol -eq 0)
+            }
+            # Dual-Clock Anchor: lock directly to Spotify Web API's exact RTT-compensated progress_ms (never overwritten by stale SMTC!)
+            if ($script:ApiProgressMs -ge 0 -and $null -ne $script:ApiProgressSw -and $script:WasPlaying) {
+                $apiSec = ($script:ApiProgressMs + $script:ApiProgressSw.ElapsedMilliseconds) / 1000.0
+                $smtcSec = Get-RawSongSecond
+                if ([Math]::Abs($apiSec - $smtcSec) -gt 0.12 -and [Math]::Abs($apiSec - $smtcSec) -lt 15.0) {
+                    $script:TrackBasePosition   = [TimeSpan]::FromSeconds($apiSec)
+                    $script:TrackBaseTimeUtc    = [DateTimeOffset]::UtcNow
+                    $script:ApiClockAnchoredUtc = [DateTimeOffset]::UtcNow
+                }
             }
         }
-    }
-    if (($script:IsCardShown -or $script:Settings.SubtitleMode) -and $script:WasPlaying) { Render-ProgressFromTimeline }
+        if (($script:IsCardShown -or $script:Settings.SubtitleMode) -and $script:WasPlaying) { Render-ProgressFromTimeline }
 
-    # Fast 250ms cursor-visibility & Smart Game HUD check (zero-cost Win32 call so camera look immediately ignores island)
-    if ($script:IsCardShown -or $subtitleWindow.IsVisible) { Update-EffectiveClickThrough }
+        # Fast 250ms cursor-visibility & Smart Game HUD check (zero-cost Win32 call so camera look immediately ignores island)
+        if ($script:IsCardShown -or $subtitleWindow.IsVisible) { Update-EffectiveClickThrough }
+    } catch {}
 
     $script:TicksSinceLastPoll++
     if ($script:TicksSinceLastPoll -lt 4) { return }
@@ -5768,6 +5786,28 @@ foreach ($k in $script:CornerPillButtons.Keys) {
 # Start WPF application
 $app = New-Object System.Windows.Application
 $app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
+
+# Global crash shield + diagnostic logger (prevents transient UI/dialog/WinRT errors from silently killing the widget)
+$script:CrashLogPath = Join-Path $PSScriptRoot 'crash.log'
+$app.Add_DispatcherUnhandledException({
+    param($sender, $e)
+    try {
+        $ex = $e.Exception
+        $msg = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] DispatcherUnhandledException: $($ex.GetType().FullName): $($ex.Message)`r`n$($ex.StackTrace)"
+        if ($ex.InnerException) {
+            $msg += "`r`nInner: $($ex.InnerException.GetType().FullName): $($ex.InnerException.Message)"
+        }
+        Add-Content -Path $script:CrashLogPath -Value "$msg`r`n---" -ErrorAction SilentlyContinue
+    } catch {}
+    $e.Handled = $true
+})
+[AppDomain]::CurrentDomain.Add_UnhandledException({
+    param($sender, $e)
+    try {
+        $ex = $e.ExceptionObject
+        Add-Content -Path $script:CrashLogPath -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] AppDomainUnhandledException: $ex`r`n---" -ErrorAction SilentlyContinue
+    } catch {}
+})
 
 Apply-CardTheme $script:Settings.CardTheme
 Apply-WidgetSize $script:Settings.WidgetSize
