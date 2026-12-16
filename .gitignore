@@ -1,0 +1,12 @@
+# Local user credentials & OAuth tokens (NEVER commit!)
+spotify_auth.json
+
+# Personal widget settings & window coordinates
+settings.json
+
+# OS / editor / temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
