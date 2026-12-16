@@ -1,5 +1,7 @@
 # Spotify Mini Player — Native Windows Desktop Widget
 
+![Spotify Mini Player Showcase](assets/preview.png)
+
 A sleek, zero-lag, gaming-ready native Windows desktop overlay for the **Spotify Desktop app** (`Spotify.exe`). Built with PowerShell 5.1 + WPF + Win32/Core Audio — **no Electron, no browser required, no external installs**.
 
 ---
