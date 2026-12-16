@@ -10,7 +10,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.1.0'
+$script:AppVersion = '1.1.1'
 $script:UpdateRepo = 'starcraft766/spotify-mini-player'
 
 # Yield CPU priority to games so the widget never competes with gameplay
