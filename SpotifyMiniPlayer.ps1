@@ -377,6 +377,7 @@ $script:Settings = [pscustomobject]@{
     AutoSyncListener = $true          # Intelligent real-time vocal-onset & audio-envelope auto-sync
     ScreenWordFx     = $true          # Fullscreen click-through edge FX on power words
     DrumHitFx        = $true          # Bigger shockwave + thump effect on drum/bass hits
+    ContextMoodFx    = $true          # Smart song-level mood/vibe & context-aware FX adaptation
     BassFxScale      = 0.55           # 0.0 .. 1.0 bass beat bounce & spark scale
     FxIntensity      = 'Medium'       # Low | Medium | High | Max
     HasCustomPos     = $false
@@ -473,6 +474,9 @@ function Load-Settings {
 
         $v = Get-JsonProp $loaded 'DrumHitFx'
         if ($null -ne $v) { $script:Settings.DrumHitFx = [bool]$v }
+
+        $v = Get-JsonProp $loaded 'ContextMoodFx'
+        if ($null -ne $v) { $script:Settings.ContextMoodFx = [bool]$v }
 
         $v = Get-JsonProp $loaded 'BassFxScale'
         if ($null -ne $v) { $script:Settings.BassFxScale = [Math]::Min(1.0, [Math]::Max(0.0, [double]$v)) }
@@ -1553,6 +1557,23 @@ function New-TrayIcon([string]$HexColor = '#1DB954') {
                                                     </Grid>
                                                     <TextBlock x:Name="BassScalePercentText" Grid.Column="2" Text="55%" FontSize="10.5" FontWeight="SemiBold" Foreground="#D4D4E2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                                 </Grid>
+
+                                                <Border Height="1" Background="#14FFFFFF" Margin="0,7,0,7"/>
+
+                                                <!-- Context-Aware Song Mood FX Toggle -->
+                                                <Grid x:Name="ContextMoodRow" Background="Transparent" Cursor="Hand" Margin="0,1">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                        <TextBlock Text="Context-Aware Mood FX" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                        <TextBlock x:Name="ContextMoodSubText" Text="Adapts colors, speed &amp; bass to each song's vibe (Chill)" FontSize="9" Foreground="#9696AC"/>
+                                                    </StackPanel>
+                                                    <Border x:Name="ContextMoodSwitchTrack" Grid.Column="1" Width="34" Height="18" CornerRadius="9" Background="#1DB954" VerticalAlignment="Center">
+                                                        <Ellipse x:Name="ContextMoodSwitchKnob" Width="12" Height="12" Fill="#FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="3"/>
+                                                    </Border>
+                                                </Grid>
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
@@ -1804,6 +1825,10 @@ $screenFxSwitchKnob  = $window.FindName('ScreenFxSwitchKnob')
 $drumFxRow          = $window.FindName('DrumFxRow')
 $drumFxSwitchTrack  = $window.FindName('DrumFxSwitchTrack')
 $drumFxSwitchKnob   = $window.FindName('DrumFxSwitchKnob')
+$contextMoodRow     = $window.FindName('ContextMoodRow')
+$contextMoodSubText = $window.FindName('ContextMoodSubText')
+$contextMoodSwitchTrack = $window.FindName('ContextMoodSwitchTrack')
+$contextMoodSwitchKnob  = $window.FindName('ContextMoodSwitchKnob')
 $bassScaleHitArea   = $window.FindName('BassScaleHitArea')
 $bassScaleFill      = $window.FindName('BassScaleFill')
 $bassScaleDot       = $window.FindName('BassScaleDot')
@@ -2231,6 +2256,126 @@ function Ensure-FxWindowReady {
     }
 }
 
+# Smart Song-Context / Mood FX Profiles (zero-lag local lyric vibe analyzer)
+$script:SongMoodProfiles = @{
+    Hype       = @{ Key = 'Hype';       Label = 'Hype / Energy';       TintHex = '#FF6B2B'; BassMult = 1.22; SpeedMult = 0.84; IntMult = 1.16 }
+    Heartbreak = @{ Key = 'Heartbreak'; Label = 'Heartbreak / Moody';  TintHex = '#7AA7FF'; BassMult = 0.58; SpeedMult = 1.32; IntMult = 0.74 }
+    Romantic   = @{ Key = 'Romantic';   Label = 'Romantic / Warm';     TintHex = '#FF7EB6'; BassMult = 0.78; SpeedMult = 1.15; IntMult = 0.90 }
+    Dark       = @{ Key = 'Dark';       Label = 'Dark / Intense';      TintHex = '#B5179E'; BassMult = 1.14; SpeedMult = 1.05; IntMult = 1.08 }
+    Cosmic     = @{ Key = 'Cosmic';     Label = 'Cosmic / Dreamy';     TintHex = '#56CFE1'; BassMult = 0.88; SpeedMult = 1.20; IntMult = 0.96 }
+    Party      = @{ Key = 'Party';      Label = 'Party / Upbeat';      TintHex = '#FFD166'; BassMult = 1.12; SpeedMult = 0.90; IntMult = 1.10 }
+    Chill      = @{ Key = 'Chill';      Label = 'Balanced / Chill';    TintHex = '';        BassMult = 1.00; SpeedMult = 1.00; IntMult = 1.00 }
+}
+$script:SongMood        = 'Chill'
+$script:SongMoodProfile = $script:SongMoodProfiles['Chill']
+
+$script:MoodKeywordSets = @{
+    Hype       = @('fuck','fucking','shit','bitch','boom','bang','lit','rage','jump','loud','crazy','wild','fire','burn','war','fight','kill','shoot','gun','flex','drip','ice','money','cash','bands','boss','king','goat','savage','beast','turn','drop','bass','hard','fast','speed','run','bounce','go','yeah','uh','ayy','woah','let','go')
+    Heartbreak = @('cry','crying','tears','tear','broken','break','broke','hurt','hurts','pain','alone','lonely','miss','missing','gone','leave','leaving','left','goodbye','sorry','regret','empty','cold','fade','fading','lost','lose','losing','heartbreak','cryin','bleed','scar','scars','memory','memories','without','never','apart','fall','falling','sad','ache','aching','drown','drowning','numb','suffer')
+    Romantic   = @('love','loving','lover','kiss','kissing','hold','holding','touch','baby','darling','honey','sweet','heart','forever','always','yours','mine','together','angel','beautiful','pretty','eyes','smile','lips','stay','close','warm','heaven','adore','romance','dream','hug','desire','need','want','you')
+    Dark       = @('dark','darkness','shadow','shadows','demon','demons','devil','hell','blood','bleed','dead','death','die','dying','grave','skull','bones','ghost','nightmare','evil','sin','curse','cursed','black','void','abyss','monster','witch','poison','venom','toxic','blade','knife','murder','fear','haunt','haunted','midnight','creep')
+    Cosmic     = @('star','stars','moon','sun','sky','space','galaxy','universe','planet','orbit','cosmic','nebula','comet','dream','dreaming','dreams','float','floating','fly','flying','wings','clouds','heaven','light','lights','glow','shine','shining','horizon','infinity','eternity','astral','gravity','ethereal','wonder')
+    Party      = @('party','dance','dancing','club','dj','night','tonight','drinks','drink','champagne','summer','sunshine','happy','smile','fun','celebrate','hands','up','vibe','vibes','groove','disco','pop','bottles','weekend','friends','good','time','feeling','alive','shine','bright','groove','move','shake')
+}
+
+function Get-ActiveSongMoodProfile {
+    if ($script:Settings.ContextMoodFx -and $null -ne $script:SongMoodProfile) { return $script:SongMoodProfile }
+    return $script:SongMoodProfiles['Chill']
+}
+
+function Analyze-SongContext($Lines, [string]$Title = '', [string]$Artist = '') {
+    try {
+        $sb = New-Object System.Text.StringBuilder
+        if ($Title) { [void]$sb.Append($Title).Append(' ').Append($Title).Append(' ') }
+        foreach ($ln in @($Lines)) {
+            if ($ln -and $ln.Text) { [void]$sb.Append($ln.Text).Append(' ') }
+        }
+        $corpus = ($sb.ToString() -replace '[^a-zA-Z\s]', ' ').ToLowerInvariant()
+        $tokens = @($corpus -split '\s+' | Where-Object { $_.Length -ge 2 })
+        if ($tokens.Count -lt 4) {
+            $script:SongMood = 'Chill'
+            $script:SongMoodProfile = $script:SongMoodProfiles['Chill']
+            Update-PillHighlights
+            return
+        }
+
+        $scores = @{ Hype = 0.0; Heartbreak = 0.0; Romantic = 0.0; Dark = 0.0; Cosmic = 0.0; Party = 0.0 }
+        $lookup = @{}
+        foreach ($mKey in $script:MoodKeywordSets.Keys) {
+            foreach ($kw in $script:MoodKeywordSets[$mKey]) {
+                if (-not $lookup.ContainsKey($kw)) { $lookup[$kw] = New-Object System.Collections.Generic.List[string] }
+                $lookup[$kw].Add($mKey)
+            }
+        }
+        foreach ($tok in $tokens) {
+            if ($lookup.ContainsKey($tok)) {
+                foreach ($mKey in $lookup[$tok]) { $scores[$mKey] += 1.0 }
+            }
+        }
+        # Normalize slightly so common Romantic words like 'you'/'want' don't drown out distinct moods
+        $scores['Romantic'] *= 0.65
+        $scores['Hype']     *= 0.90
+
+        $bestMood = 'Chill'
+        $bestVal  = 3.0  # Minimum signal threshold to leave neutral Chill
+        foreach ($mKey in $scores.Keys) {
+            if ($scores[$mKey] -gt $bestVal) {
+                $bestVal  = $scores[$mKey]
+                $bestMood = $mKey
+            }
+        }
+        $script:SongMood = $bestMood
+        $script:SongMoodProfile = $script:SongMoodProfiles[$bestMood]
+        Update-PillHighlights
+    } catch {
+        $script:SongMood = 'Chill'
+        $script:SongMoodProfile = $script:SongMoodProfiles['Chill']
+    }
+}
+
+function Resolve-ContextualWordFx([string]$BaseFx, [string]$CleanWord, [string]$FullCleanLine) {
+    if (-not $script:Settings.ContextMoodFx -or [string]::IsNullOrWhiteSpace($BaseFx)) { return $BaseFx }
+    $mood = $script:SongMood
+
+    # Line-level heartbreak cues override romantic 'Love' words (e.g. "my broken heart", "I miss your love")
+    $lineSad = ($FullCleanLine -match '\b(broke|broken|cry|crying|tears|gone|leave|left|hurt|hurts|pain|lost|lose|losing|goodbye|without|alone|lonely|empty|never)\b')
+    $lineFlex = ($FullCleanLine -match '\b(chain|chains|wrist|watch|drip|diamond|diamonds|ring|gold|ice|money|cash|bands|flex|car|benz|rolex)\b')
+
+    if ($CleanWord -in @('cold','freeze','frozen','chill','chillin','chilling','ice','icy')) {
+        if ($mood -eq 'Heartbreak' -or $lineSad) { return 'Heartache' }
+        if ($lineFlex -or $mood -eq 'Hype')     { return 'Money' }
+        return 'Ice'
+    }
+    if ($CleanWord -in @('fire','burn','burning','flame','flames','heat','hot')) {
+        if ($mood -eq 'Romantic')   { return 'Desire' }
+        if ($mood -eq 'Heartbreak') { return 'Heartache' }
+        return 'Fire'
+    }
+    if ($CleanWord -in @('night','nights','midnight','dark','darkness','shadow','shadows')) {
+        if ($mood -eq 'Party')                    { return 'Sound' }
+        if ($mood -in @('Cosmic','Romantic'))     { return 'Star' }
+        return 'Dark'
+    }
+    if ($CleanWord -in @('heart','love','lover','baby','miss','missing')) {
+        if ($mood -eq 'Heartbreak' -or $lineSad)  { return 'Heartache' }
+        return 'Love'
+    }
+    if ($CleanWord -in @('high','fly','flying','sky','heaven','clouds','wings')) {
+        if ($mood -in @('Hype','Party'))          { return 'Hype' }
+        if ($mood -eq 'Heartbreak')               { return 'Heartache' }
+        return 'Cosmic'
+    }
+    if ($CleanWord -in @('crazy','wild','insane','lose','lost','losing')) {
+        if ($mood -eq 'Heartbreak' -or $lineSad)  { return 'Heartache' }
+        if ($mood -eq 'Dark')                     { return 'Dark' }
+        return 'Hype'
+    }
+    if ($CleanWord -eq 'mine') {
+        if ($mood -eq 'Dark' -or $mood -eq 'Hype') { return 'Desire' }
+    }
+    return $BaseFx
+}
+
 function Get-FxIntensityConfig {
     switch ($script:Settings.FxIntensity) {
         'Low'  { return [pscustomobject]@{ CountMult = 0.70; SizeMult = 1.15; Opacity = 0.68; CooldownMs = 1800; WordMult = 0.80 } }
@@ -2283,8 +2428,12 @@ function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
     if (-not $isSameCombo -or $fxCanvas.Children.Count -gt 45) { $fxCanvas.Children.Clear() }
     $fxCanvas.Opacity = [Math]::Min(1.0, $cfg.Opacity * (1.0 + (($combo - 1) * 0.08)))
     $sw = $fxWindow.Width; $sh = $fxWindow.Height
-    $cMult = [Math]::Min(3.2, $cfg.CountMult * $comboCountBoost)
-    $sMult = [Math]::Min(2.3, $cfg.SizeMult  * $comboSizeBoost)
+    $mood = Get-ActiveSongMoodProfile
+    $verseChorusMult = if ($script:Settings.ContextMoodFx) {
+        if ($script:RollingPeak -lt 0.22) { 0.74 } elseif ($script:RollingPeak -gt 0.55) { 1.18 } else { 1.0 }
+    } else { 1.0 }
+    $cMult = [Math]::Min(3.2, $cfg.CountMult * $comboCountBoost * $mood.IntMult * $verseChorusMult)
+    $sMult = [Math]::Min(2.3, $cfg.SizeMult  * $comboSizeBoost  * (0.85 + ($mood.IntMult * 0.15)))
     $cubicOut = New-Object System.Windows.Media.Animation.CubicEase
     $cubicOut.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
     $cubicIn = New-Object System.Windows.Media.Animation.CubicEase
@@ -2681,6 +2830,12 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
     if (-not $Force -and ($elapsedMs -lt $cdMs)) { return }
     $script:LastDrumFxUtc = $now
 
+    $mood = Get-ActiveSongMoodProfile
+    $verseChorusBass = if ($script:Settings.ContextMoodFx) {
+        if ($script:RollingPeak -lt 0.22) { 0.78 } elseif ($script:RollingPeak -gt 0.55) { 1.15 } else { 1.0 }
+    } else { 1.0 }
+    $bScale = [Math]::Min(1.0, [Math]::Max(0.12, $bScale * $mood.BassMult * $verseChorusBass))
+    $bassTintHex = if ($script:Settings.ContextMoodFx -and -not [string]::IsNullOrWhiteSpace($mood.TintHex)) { $mood.TintHex } else { $script:ActiveAccentHex }
     if ($isDrumChain) { $script:DrumCombo = [Math]::Min(3, $script:DrumCombo + 1) } else { $script:DrumCombo = 1 }
     $dCombo = $script:DrumCombo
     $dBoost = 1.0 + (($dCombo - 1) * 0.18)
@@ -2693,17 +2848,17 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
     $backOut.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
     $backOut.Amplitude = 0.55
 
-    # Glowing Accent -> White -> Accent gradient
+    # Glowing Mood/Accent -> White -> Mood/Accent gradient
     $waveGrad = New-Object System.Windows.Media.LinearGradientBrush
     $waveGrad.StartPoint = [System.Windows.Point]::new(0, 0.5); $waveGrad.EndPoint = [System.Windows.Point]::new(1, 0.5)
-    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 0), 0.0)))
-    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 220), 0.25)))
+    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 0), 0.0)))
+    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 220), 0.25)))
     $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#FFFFFF' 240), 0.50)))
-    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 220), 0.75)))
-    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 0), 1.0)))
+    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 220), 0.75)))
+    $waveGrad.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 0), 1.0)))
     $waveGrad.Freeze()
 
-    $accBrush   = New-HexBrush $script:ActiveAccentHex 220; $accBrush.Freeze()
+    $accBrush   = New-HexBrush $bassTintHex 220; $accBrush.Freeze()
     $whiteBrush = New-HexBrush '#FFFFFF' 235; $whiteBrush.Freeze()
 
     # WHEN MOVIE SUBTITLES ARE VISIBLE: Smooth elastic bass bounce RIGHT INSIDE the subtitle box (scaled by BassFxScale!)
@@ -2714,13 +2869,13 @@ function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
 
         # 1) Soft scaled inner radial bass bloom + gentle rim highlight
         $rimAlpha = [byte][Math]::Min(230, [int](75 + ($bScale * 135)))
-        $subBackdrop.BorderBrush = New-HexBrush $script:ActiveAccentHex $rimAlpha
+        $subBackdrop.BorderBrush = New-HexBrush $bassTintHex $rimAlpha
         $glowAlpha = [byte][Math]::Min(135, [int](30 + ($bScale * 90)))
         $innerGlow = New-Object System.Windows.Media.RadialGradientBrush
         $innerGlow.Center = [System.Windows.Point]::new(0.5, 1.0); $innerGlow.GradientOrigin = [System.Windows.Point]::new(0.5, 1.0)
         $innerGlow.RadiusX = 0.62; $innerGlow.RadiusY = 0.90
-        $innerGlow.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex $glowAlpha), 0.0)))
-        $innerGlow.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $script:ActiveAccentHex 0), 1.0)))
+        $innerGlow.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex $glowAlpha), 0.0)))
+        $innerGlow.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor $bassTintHex 0), 1.0)))
         $innerGlow.Freeze()
         $subBeatFlash.Background = $innerGlow
         $subBeatFlash.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim ([Math]::Min(0.95, 0.35 + ($bScale * 0.60))) 0.0 420 $cubicOut))
@@ -3637,6 +3792,19 @@ function Update-PillHighlights {
         $drumFxSwitchTrack.Background = if ($active) { $switchOnBg } else { $switchOffBg }
         $drumFxSwitchKnob.HorizontalAlignment = if ($active) { [System.Windows.HorizontalAlignment]::Right } else { [System.Windows.HorizontalAlignment]::Left }
     }
+    if ($contextMoodSwitchTrack) {
+        $active = $script:Settings.ContextMoodFx
+        $contextMoodSwitchTrack.Background = if ($active) { $switchOnBg } else { $switchOffBg }
+        $contextMoodSwitchKnob.HorizontalAlignment = if ($active) { [System.Windows.HorizontalAlignment]::Right } else { [System.Windows.HorizontalAlignment]::Left }
+    }
+    if ($contextMoodSubText) {
+        if ($script:Settings.ContextMoodFx) {
+            $mLabel = if ($script:SongMoodProfile -and $script:SongMoodProfile.Label) { $script:SongMoodProfile.Label } else { 'Chill' }
+            $contextMoodSubText.Text = "Active vibe: $mLabel (adapts colors, speed & bass)"
+        } else {
+            $contextMoodSubText.Text = "Off — using standard accent & uniform FX pacing"
+        }
+    }
 
     # 3-Way Segmented Click-Through Selector (Off | Auto (Games) | Always)
     if ($clickOffBtn) {
@@ -4209,6 +4377,7 @@ function Request-LyricsForTrack([string]$Title, [string]$Artist, [string]$TrackK
     if ($script:LyricsCache.ContainsKey($TrackKey)) {
         $script:CurrentLyrics = $script:LyricsCache[$TrackKey]
         $script:LyricsStatus = if ($script:CurrentLyrics.Count -gt 0) { 'ready' } else { 'none' }
+        Analyze-SongContext $script:CurrentLyrics $Title $Artist
         if ($script:LyricsStatus -eq 'none') {
             $lyricLine1.Text = [char]0x266A + '  No lyrics available for this track'
             $lyricLine2.Text = ''
@@ -4469,6 +4638,7 @@ function Poll-PendingLyrics {
         $existing = if ($script:LyricsCache.ContainsKey($key)) { $script:LyricsCache[$key] } else { $script:CurrentLyrics }
         if ($existing -and @($existing).Count -gt 0) {
             $didChange = Uncensor-LyricsWithReference $existing $refLines
+            Analyze-SongContext $existing $songTitle.Text $artistName.Text
             if ($didChange -and $key -eq $script:CurrentLyricsTrack) {
                 $script:LastLyricIndex = -99
                 Render-ProgressFromTimeline
@@ -4579,6 +4749,7 @@ function Poll-PendingLyrics {
         $script:CurrentLyrics = $parsed
         $script:LastLyricIndex = -99
         $script:LyricsStatus = if ($parsed.Count -gt 0) { 'ready' } else { 'none' }
+        Analyze-SongContext $parsed $songTitle.Text $artistName.Text
         if ($script:LyricsStatus -eq 'none') {
             $lyricLine1.Text = [char]0x266A + '  No lyrics available for this track'
             $lyricLine2.Text = ''
@@ -4654,7 +4825,11 @@ function Build-WordFxPanels([string]$LineText, $WordTimes = $null) {
         $w = $words[$i]
         $startNorm = if ($totalWeight -gt 0) { $cum / $totalWeight } else { 0.0 }
         $cum += $weights[$i]
-        $fxType = if ($usePowerFx) { if ($phraseOverrides[$i]) { $phraseOverrides[$i] } else { Get-PowerWordEffect $w } } else { $null }
+        $fxType = if ($usePowerFx) {
+            $rawFx = if ($phraseOverrides[$i]) { $phraseOverrides[$i] } else { Get-PowerWordEffect $w }
+            $cleanW = if ($cleaned -and $i -lt $cleaned.Length) { $cleaned[$i] } else { ($w -replace '[^a-zA-Z]', '').ToLowerInvariant() }
+            Resolve-ContextualWordFx $rawFx $cleanW $fullCleanLine
+        } else { $null }
         $fgBrush = if ($fxType) { $script:PowerWordBrushes[$fxType] } else { $baseBrush }
         $weight  = if ($fxType) { [System.Windows.FontWeights]::ExtraBold } else { [System.Windows.FontWeights]::Bold }
 
@@ -4712,10 +4887,12 @@ function Animate-WordPop($Tb, $Sc, $Tr, [string]$FxType, [bool]$IsBigSub) {
     $backOut.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
     $backOut.Amplitude = 0.55
 
-    $Tb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim $Tb.Opacity 1.0 130 $cubicOut))
-    $wMult = (Get-FxIntensityConfig).WordMult
+    $mood = Get-ActiveSongMoodProfile
+    $wMult = (Get-FxIntensityConfig).WordMult * (0.85 + ($mood.IntMult * 0.15))
     $baseLift = if ($IsBigSub) { -5.0 } else { -3.0 }
     $lift = $baseLift * $wMult
+    $opDur = [int][Math]::Round(130 * $mood.SpeedMult)
+    $Tb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim $Tb.Opacity 1.0 $opDur $cubicOut))
 
     switch ($FxType) {
         'Fire' {
@@ -4930,6 +5107,19 @@ $drumFxRow.Add_MouseLeftButtonDown({
     Save-Settings
     Update-PillHighlights
     if ($script:Settings.DrumHitFx) { Trigger-DrumHitFx 0.9 -Force }
+})
+$contextMoodRow.Add_MouseLeftButtonDown({
+    param($s, $e)
+    $e.Handled = $true
+    $script:Settings.ContextMoodFx = -not $script:Settings.ContextMoodFx
+    Save-Settings
+    if ($script:Settings.ContextMoodFx -and $script:CurrentLyrics.Count -gt 0) {
+        Analyze-SongContext $script:CurrentLyrics $songTitle.Text $artistName.Text
+    } else {
+        Update-PillHighlights
+    }
+    $script:LastLyricIndex = -99
+    Render-ProgressFromTimeline
 })
 
 $lyricWordFxBtn.Add_Click({ Apply-LyricVisualMode 'WordFX' })
@@ -5982,6 +6172,7 @@ Register-OptionHint $lyricSpotBtn 'Spotlight: Clean Apple-Music-style word-by-wo
 Register-OptionHint $lyricClassicBtn 'Classic Lyrics: Simple, distraction-free 2-line lyrics with a smooth fade between lines.'
 Register-OptionHint $screenFxRow 'Screen Edge FX: Fires 100% click-through particle bursts around your lyrics whenever power words are sung!'
 Register-OptionHint $drumFxRow 'Drum Hit Shockwave: Detects punchy Spotify kick/bass-drop spikes and bounces an elastic sonic wave + sparks inside your subtitle box!'
+Register-OptionHint $contextMoodRow 'Context-Aware Mood FX: Scans each song''s lyrics to detect its vibe (Hype, Heartbreak, Romantic, Dark, Cosmic, Party, Chill) and adapts colors, word meanings, speed, and bass energy automatically.'
 Register-OptionHint $bassScaleHitArea 'Bass FX Scale (0%-100%): Dial how strong or subtle the bass beat bounce, inner glow wave, and sparks are (release slider to preview).'
 Register-OptionHint $fxIntLowBtn 'Low Intensity: Subtle, calm word pops and fewer, softer particles (ideal for competitive gaming).'
 Register-OptionHint $fxIntMedBtn 'Medium Intensity: Balanced particle bursts and smooth kinetic word pops (default).'
