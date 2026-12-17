@@ -10,7 +10,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.1.4'
+$script:AppVersion = '1.2.0'
 $script:UpdateRepo = 'starcraft766/spotify-mini-player'
 
 # Yield CPU priority to games so the widget never competes with gameplay
@@ -2134,6 +2134,10 @@ $script:PowerWordBrushes = @{
     Urgent   = New-GradBrush '#FFFFFF' '#FACC15'
     Heartache = New-GradBrush '#93C5FD' '#A5B4FC'
     Joy      = New-GradBrush '#FDE047' '#6EE7B7'
+    Ocean    = New-GradBrush '#00D4FF' '#38BDF8'
+    Blade    = New-GradBrush '#F8FAFC' '#94A3B8'
+    Smoke    = New-GradBrush '#E2E8F0' '#9CA3AF'
+    Explicit = New-GradBrush '#FF1744' '#FF9100'
 }
 $script:PowerWordHex = @{
     Fire = '#FF6B00'; Electric = '#38BDF8'; Love = '#FF4D8D'; Ice = '#38BDF8'
@@ -2141,23 +2145,27 @@ $script:PowerWordHex = @{
     Money = '#10B981'; Cosmic = '#818CF8'; Time = '#F59E0B'
     Wind = '#7DD3FC'; Toxic = '#A3E635'; Nature = '#34D399'
     Royal = '#C084FC'; Sound = '#F472B6'
-    Desire = '#FB7185'; Urgent = '#FACC15'; Heartache = '#93C5FD'; Joy = '#6EE7B7'
+    Desire = '#FB7185'; Urgent = '#FACC15'; Heartache = '#93C5FD'; Joy = '#6EE7B7'; Ocean = '#00D4FF'; Blade = '#E2E8F0'; Smoke = '#CBD5E1'; Explicit = '#FF1744'
 }
 
 # Ultra-fast O(1) Power-Word Dictionary (500+ root words -> 1,500+ matched forms with stem lookup)
 $script:PowerWordMap = @{}
 $script:PowerWordCatalog = @{
-    Fire     = 'fire flame burn burnt hot heat blaze lit smoke ash ignite inferno hellfire sunburn wildfire scorch ember lava melt fever explode explosion dynamite gasoline torch flare spark volcano phoenix bonfire campfire matchstick cinder roast sizzle boiling boil ignite fiery burning flames ashes embers sparks'
+    Fire     = 'fire flame burn burnt hot heat blaze lit ignite inferno hellfire sunburn wildfire scorch ember lava melt fever explode explosion dynamite gasoline torch flare spark volcano phoenix bonfire campfire matchstick cinder roast sizzle boiling boil ignite fiery burning flames embers sparks'
     Electric = 'lightning thunder thunderbolt electric electricity shock shockwave flash storm energy power boom bang voltage static strike zap blast laser strobe pulse surge wire supercharged volt amp watt circuit sparkler neon blitz jolt charge charged overload current plasma'
     Love     = 'love lover heart heartbeat kiss baby babe soul angel sweet darling honey crush romance romantic adore hug embrace passion desire cupid gorgeous beautiful tender blush marry marriage wedding valentine sweetheart soulmate beloved cherish affection cuddle devotion forevermore cutie lovely'
-    Ice      = 'rain cry cried tear tears ocean water blue ice icy cold freeze frozen snow wave drown river sea winter chill frost hurricane flood splash mist shiver glacier pour puddle waterfall blizzard hail sleet iceberg arctic polar crystal wet drip drop tearful weeping weep sob'
+    Ice      = 'rain cry cried tear tears blue ice icy cold freeze frozen snow winter chill frost hurricane shiver glacier pour blizzard hail sleet iceberg arctic polar crystal wet drip drop tearful weeping weep sob'
+    Ocean    = 'sea ocean wave waves water tide tides tidal sail sailing ship boat pirate pirates shore shoreline beach surf surfing swim swimming dive diving deep depth depths river lake stream flood tsunami current currents anchor harbor island coast bay lagoon coral splash ripple ripples drift drifting drown drowning sink sinking float floating submerge liquid aqua marine seaweed voyage captain crew compass salty surfboard waterfall fountain puddle undertow whirlpool reef overboard deck hull mast cannon kraken mermaid siren seashell'
+    Blade    = 'sword swords blade blades knife knives dagger daggers katana saber cutlass scythe axe spear lance arrow arrows slash slashing slice slicing cut cutting stab stabbing pierce piercing sharp razor steel iron metal armor shield knight samurai ninja warrior duel cleave carve edge edged sheath shrapnel bullet bullets trigger gun guns shot shots sniper reload weapon weapons claw claws'
     Star     = 'star shine glow light gold golden diamond sun sunshine moon moonlight dream heaven magic miracle bright sparkle glitter halo sunrise sunset comet aurora radiant shimmer gleam glimmer beam prism crystal dazzling dazzle luminous lantern twilight starlight stardust glowstick gleam'
     Dark     = 'dark darkness night shadow ghost dead die death blood bleed pain broken break fall demon hell void rage scream fight war lost alone devil monster nightmare curse wicked scar chaos shatter fear haunt haunted grave skull vampire reaper abyss sinister doom gloom misery sorrow agony hollow bleed shadowland'
     Money    = 'money cash rich bank dollar million billion millionaire billionaire chain iced flex drip luxury gucci benz ferrari lamborghini lambo porsche rolex prada louis versace coupe vip boss paid racks bands stacks treasure fortune bling vault cheque check spend spending baller ballin wealth wealthy diamond emerald redstone pickaxe minecraft creeper obsidian mining'
     Cosmic   = 'space galaxy universe planet orbit rocket alien cosmos nebula meteor asteroid eclipse gravity infinity infinite beyond astral supernova constellation saturn mars venus jupiter mercury neptune portal dimension warp astronaut spaceship starship interstellar cosmic milkyway blackhole comet'
     Time     = 'time clock midnight second minute hour forever eternity wait rewind replay yesterday tomorrow memory memories nostalgia fade slow pause moment timeless hourglass tick tock decade century dawn dusk era future past stopwatch countdown endless eternal timeless'
-    Wind     = 'wind breeze air breathe breath cloud float drift wing fly soar whisper sky feather free freedom escape horizon glide sail kite tornado cyclone gust lift levitate airborne weightless atmosphere zephyr draft gusty floaty'
-    Toxic    = 'toxic poison acid venom radioactive glitch virus cyber matrix digital chrome mutant slime potion danger warning hazard lethal psycho insane twisted static error hack corrupted corrupt venomize biohazard meltdown nuclear'
+    Wind     = 'wind breeze air breathe breath float drift wing fly soar whisper sky feather free freedom escape horizon glide sail kite tornado cyclone gust lift levitate airborne weightless atmosphere zephyr draft gusty floaty'
+    Toxic    = 'toxic poison poisoned poisonous acid venom radioactive glitch glitchy virus cyber matrix digital chrome mutant slime potion elixir brew mix mixed mixing remix concoction serum antidote overdose dose drug drugs pill pills perc lean sip sipping cup doublecup purple syrup trippy trip trippin hallucinate dizzy spin spinning drunk wasted faded buzzed psycho insane twisted static error hack hacked hacker corrupted corrupt venomize biohazard meltdown nuclear chemical chemistry formula lab distort distorted warp warped chaos chaotic infect infected infection contagious plague sting bite fangs serpent snake cobra viper'
+    Smoke    = 'smoke smokes smoking smoky puff puffs puffing cloud clouds cloudy fog foggy mist misty haze hazy vapor vape steam steaming fume fumes exhale inhale blunt blunts joint joints cigar cigarette cigarettes ash ashes ashtray smog billow wisp wisps smolder incense hookah bong kush weed maryjane dank chronic chimney'
+    Explicit = 'fuck fucks fucked fucking fuckin fucker fuckers motherfucker motherfuckers motherfucking shit shits shitty bullshit bitch bitches bitching bastard bastards cunt cunts dick dicks cock cocks pussy ass asshole assholes damn dammit goddamn piss pissed wank wanker wankers balls whore slut hoe hoes twat bollocks prick jackass dumbass badass wtf stfu fml nigga niggas'
     Nature   = 'flower rose bloom garden forest woods tree leaf leaves spring summer autumn petal earth world jungle meadow rainbow butterfly butterflies paradise island palm beach mountain valley canyon desert wildflower cherry blossom lotus vine clover sunset sunrise riverlake'
     Hype     = 'dance party jump beat bass drop loud wild crazy fast run speed go yeah woo hey bounce vibe move turn rock roll rave club hype rush turbo overdrive unstoppable roar clap cheer festival confetti champagne toast cheers lit turnup crank pump'
     Royal    = 'king queen crown throne empire kingdom castle legend legendary champion victory win winner glory fame famous icon idol superstar goat trophy medal palace royal prince princess god goddess immortal undefeated conquer reign rule ruler dynasty majesty'
@@ -2186,6 +2194,11 @@ $script:PowerPhraseCatalog = @{
     Urgent    = @('right now','right here','come back','dont stop','wake up','look at me','listen up','never again','one more time','need it now','want it now')
     Heartache = @('heart attack','heart attacks','heart stop','heart stopped','heart stops','broken heart','break my heart','broke my heart','breaking my heart','break your heart','broke your heart','heart is broken','heart was broken','heartache','heart ache','heartbreak','heart break','bleeding heart','cold heart','stone heart','black heart','dead heart','heavy heart','lonely heart','empty heart','torn heart','shattered heart','aching heart','sick heart','no heart','lost my heart','rip my heart','tear my heart','hurt my heart','dont leave','walk away','run away','let go','let you go','say goodbye','too late','miss me','forget me','never mind','give up','gave up','feeling blue','so blue','cold shoulder')
     Money     = @('big bank','cash out','get paid','make it rain','top floor','first class','high roller','mine diamonds','go mine','gonna mine','mining away','dig down')
+    Ocean     = @('at sea','deep sea','open sea','high tide','low tide','tidal wave','ocean floor','sail away','make waves','sea of thieves','under water','underwater','into the sea','across the sea','lost at sea','by the sea','seven seas','on the water','in the water','the ocean','the sea','big wave','blue water')
+    Toxic     = @('love potion','bad trip','acid rain','double cup','mix it up','slow motion','system error','toxic love','poison ivy','sweet poison','sip lean','purple rain')
+    Blade     = @('draw my sword','cross swords','sharp edge','knife edge','double edged','cut deep','cut through','cold steel','pull the trigger','silver blade','razor sharp','cut me','stab me','sharp blade')
+    Smoke     = @('puff puff','puff smoke','blow smoke','smoke cloud','cloud nine','in the clouds','up in smoke','smoke screen','secondhand smoke','thick smoke','pass the blunt','light one up','smoke it','blowing smoke','puffing smoke','smoke rings')
+    Explicit  = @('fuck you','fuck off','fuck it','fuck up','fuck that','fuck this','fuck em','fuck all','no fucks','holy shit','oh shit','this shit','my shit','talking shit','talk shit','bull shit','son of a bitch','kiss my ass','kick ass','bad ass','in the balls')
 }
 foreach ($cat in $script:PowerPhraseCatalog.Keys) {
     foreach ($ph in $script:PowerPhraseCatalog[$cat]) {
@@ -2268,6 +2281,28 @@ $script:FxDiamondGeo = [System.Windows.Media.Geometry]::Parse('M12,1 L22,12 L12,
 $script:FxDiamondGeo.Freeze()
 $script:FxPetalGeo   = [System.Windows.Media.Geometry]::Parse('M12,2 C18,6 20,14 12,22 C4,14 6,6 12,2 Z')
 $script:FxPetalGeo.Freeze()
+# Classic bold curling/cresting ocean wave silhouette (6 deep curling hooks across 600px, seamless parallax!)
+$script:FxWaveGeo      = [System.Windows.Media.Geometry]::Parse('M 0,44 C 24,44 40,12 64,2 C 50,12 48,28 66,33 C 78,36 88,28 100,44 C 124,44 140,12 164,2 C 150,12 148,28 166,33 C 178,36 188,28 200,44 C 224,44 240,12 264,2 C 250,12 248,28 266,33 C 278,36 288,28 300,44 C 324,44 340,12 364,2 C 350,12 348,28 366,33 C 378,36 388,28 400,44 C 424,44 440,12 464,2 C 450,12 448,28 466,33 C 478,36 488,28 500,44 C 524,44 540,12 564,2 C 550,12 548,28 566,33 C 578,36 588,28 600,44 L 600,62 L 0,62 Z')
+$script:FxWaveGeo.Freeze()
+$script:FxWaveCrestGeo = [System.Windows.Media.Geometry]::Parse('M 0,44 C 24,44 40,12 64,2 C 50,12 48,28 66,33 C 78,36 88,28 100,44 C 124,44 140,12 164,2 C 150,12 148,28 166,33 C 178,36 188,28 200,44 C 224,44 240,12 264,2 C 250,12 248,28 266,33 C 278,36 288,28 300,44 C 324,44 340,12 364,2 C 350,12 348,28 366,33 C 378,36 388,28 400,44 C 424,44 440,12 464,2 C 450,12 448,28 466,33 C 478,36 488,28 500,44 C 524,44 540,12 564,2 C 550,12 548,28 566,33 C 578,36 588,28 600,44')
+$script:FxWaveCrestGeo.Freeze()
+# Jagged punk/comic impact burst star & shock-hexagon for rotating Explicit / Swear Word combos
+$script:FxBurstGeo     = [System.Windows.Media.Geometry]::Parse('M 50,0 L 62,32 L 96,14 L 74,44 L 100,62 L 66,64 L 76,98 L 48,74 L 20,96 L 34,62 L 0,56 L 30,40 L 12,10 L 42,30 Z')
+$script:FxBurstGeo.Freeze()
+$script:FxHexGeo       = [System.Windows.Media.Geometry]::Parse('M 50,2 L 92,26 L 92,74 L 50,98 L 8,74 L 8,26 Z')
+$script:FxHexGeo.Freeze()
+$script:FxSpikeGeo     = [System.Windows.Media.Geometry]::Parse('M 0,14 L 44,0 L 34,12 L 88,14 L 34,18 L 44,28 Z')
+$script:FxSpikeGeo.Freeze()
+$script:WaveFadeMask   = New-Object System.Windows.Media.LinearGradientBrush
+$script:WaveFadeMask.StartPoint = [System.Windows.Point]::new(0, 0.5); $script:WaveFadeMask.EndPoint = [System.Windows.Point]::new(1, 0.5)
+$script:WaveFadeMask.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.Color]::FromArgb(0,255,255,255), 0.0)))
+$script:WaveFadeMask.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.Color]::FromArgb(255,255,255,255), 0.14)))
+$script:WaveFadeMask.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.Color]::FromArgb(255,255,255,255), 0.86)))
+$script:WaveFadeMask.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.Color]::FromArgb(0,255,255,255), 1.0)))
+$script:WaveFadeMask.Freeze()
+# Tapered crescent sword-slash geometry for Blade/Sword diagonal slash FX
+$script:FxSlashGeo   = [System.Windows.Media.Geometry]::Parse('M 0,92 Q 110,18 240,0 Q 125,38 14,104 Z')
+$script:FxSlashGeo.Freeze()
 $script:FxBrushes = @{
     Fire1   = New-HexBrush '#FF5A00' 240; Fire2   = New-HexBrush '#FFD166' 245
     Elec1   = New-HexBrush '#38BDF8' 185; Elec2   = New-HexBrush '#FFFDF0' 255
@@ -2288,6 +2323,9 @@ $script:FxBrushes = @{
     Urgent1 = New-HexBrush '#FFFFFF' 245; Urgent2 = New-HexBrush '#FACC15' 245
     Ache1   = New-HexBrush '#93C5FD' 220; Ache2   = New-HexBrush '#A5B4FC' 220
     Joy1    = New-HexBrush '#FDE047' 240; Joy2    = New-HexBrush '#6EE7B7' 240
+    Ocean1  = New-HexBrush '#00D4FF' 230; Ocean2  = New-HexBrush '#0284C7' 210; Ocean3 = New-HexBrush '#E0F7FF' 235
+    Blade1  = New-HexBrush '#FFFFFF' 250; Blade2  = New-HexBrush '#94A3B8' 220; Blade3 = New-HexBrush '#F43F5E' 215
+    Exp1    = New-HexBrush '#FF1744' 245; Exp2    = New-HexBrush '#FF9100' 245; Exp3   = New-HexBrush '#FFF176' 250
 }
 foreach ($b in $script:FxBrushes.Values) { $b.Freeze() }
 $script:FxWindowStyled = $false
@@ -2932,6 +2970,275 @@ function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
                 $dur = $script:FxRng.Next(620, 880)
                 $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 105.0 $dur $cubicIn))
                 $el.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 0.85 0.0 $dur $cubicIn))
+            }
+        }
+        'Smoke' {
+            # Soft billowing radial-gradient smoke cloud puffs expanding & drifting upward into thin air!
+            $smokeGrad1 = New-Object System.Windows.Media.RadialGradientBrush
+            $smokeGrad1.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#E2E8F0' 155), 0.0)))
+            $smokeGrad1.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#94A3B8' 85), 0.50)))
+            $smokeGrad1.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#94A3B8' 0), 1.0)))
+            $smokeGrad1.Freeze()
+            $smokeGrad2 = New-Object System.Windows.Media.RadialGradientBrush
+            $smokeGrad2.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#CBD5E1' 145), 0.0)))
+            $smokeGrad2.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#A78BFA' 55), 0.55)))
+            $smokeGrad2.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#A78BFA' 0), 1.0)))
+            $smokeGrad2.Freeze()
+
+            $puffCnt = [Math]::Max(5, [int][Math]::Round(7 * $cMult))
+            for ($i = 0; $i -lt $puffCnt; $i++) {
+                $el = New-Object System.Windows.Shapes.Ellipse
+                $sz = [Math]::Min(135.0, [Math]::Round($script:FxRng.Next(54, 92) * [Math]::Min(1.45, $sMult), 1))
+                $el.Width = $sz; $el.Height = $sz * 0.78
+                $el.Fill = if ($i % 3 -eq 0) { $smokeGrad2 } else { $smokeGrad1 }
+                $el.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+                $grp = New-Object System.Windows.Media.TransformGroup
+                $sc  = New-Object System.Windows.Media.ScaleTransform(0.45, 0.45)
+                $tr  = New-Object System.Windows.Media.TranslateTransform(0.0, 0.0)
+                $grp.Children.Add($sc); $grp.Children.Add($tr)
+                $el.RenderTransform = $grp
+                $x = $script:FxRng.Next(80, [int][Math]::Max(120, $sw - $sz - 80))
+                $y = $script:FxRng.Next([int]($sh * 0.38), [int][Math]::Max(50, $sh - $el.Height - 16))
+                [System.Windows.Controls.Canvas]::SetLeft($el, $x); [System.Windows.Controls.Canvas]::SetTop($el, $y)
+                $null = $fxCanvas.Children.Add($el)
+                $dur = $script:FxRng.Next(680, 960)
+                $riseY  = -1.0 * [Math]::Min($y - 16, $script:FxRng.Next(45, 95))
+                $driftX = [double]$script:FxRng.Next(-55, 56)
+                $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 0.45 1.75 $dur $cubicOut))
+                $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 0.45 1.65 $dur $cubicOut))
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 $riseY $dur $cubicOut))
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim 0.0 $driftX $dur $cubicOut))
+                $el.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 0.88 0.0 $dur $cubicIn))
+            }
+        }
+        'Blade' {
+            # Crisp diagonal samurai/sword slash arcs + metallic white-steel sparks flying off the cut!
+            $slashes = if ($cMult -ge 1.35) { @(0, 1) } else { @(0) }
+            foreach ($sIdx in $slashes) {
+                $sp = New-Object System.Windows.Shapes.Path
+                $sp.Data = $script:FxSlashGeo
+                $sp.Stretch = 'Fill'
+                $sp.Width  = [Math]::Min($sw - 180.0, 290.0 * [Math]::Min(1.5, $sMult))
+                $sp.Height = [Math]::Min($sh - 60.0,  118.0 * [Math]::Min(1.4, $sMult))
+                $sp.Fill   = if ($sIdx -eq 0) { $script:FxBrushes['Blade1'] } else { $script:FxBrushes['Blade2'] }
+                $sp.Stroke = if ($sIdx -eq 0) { $script:FxBrushes['Blade3'] } else { $script:FxBrushes['Blade1'] }
+                $sp.StrokeThickness = 1.6
+                $sp.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+                $grp = New-Object System.Windows.Media.TransformGroup
+                $sc  = New-Object System.Windows.Media.ScaleTransform(0.15, 0.15)
+                $rot = New-Object System.Windows.Media.RotateTransform($(if ($sIdx -eq 0) { -12.0 } else { 158.0 }))
+                $tr  = New-Object System.Windows.Media.TranslateTransform(0.0, 0.0)
+                $grp.Children.Add($sc); $grp.Children.Add($rot); $grp.Children.Add($tr)
+                $sp.RenderTransform = $grp
+                $sx = ($sw / 2.0) - ($sp.Width / 2.0) + $(if ($sIdx -eq 0) { -20.0 } else { 20.0 })
+                $sy = ($sh / 2.0) - ($sp.Height / 2.0)
+                [System.Windows.Controls.Canvas]::SetLeft($sp, $sx)
+                [System.Windows.Controls.Canvas]::SetTop($sp, $sy)
+                $null = $fxCanvas.Children.Add($sp)
+                $dur = 360 + ($sIdx * 60)
+                $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 0.15 1.25 180 $cubicOut))
+                $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 0.15 1.15 180 $cubicOut))
+                $slideX = if ($sIdx -eq 0) { 45.0 } else { -45.0 }
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim (-$slideX) $slideX $dur $cubicOut))
+                $sp.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 1.0 0.0 $dur $cubicOut))
+            }
+            # Metallic steel sparks bursting off the blade cut
+            $spkCnt = [Math]::Max(5, [int][Math]::Round(7 * $cMult))
+            for ($i = 0; $i -lt $spkCnt; $i++) {
+                $el = New-Object System.Windows.Shapes.Path
+                $el.Data = $script:FxDiamondGeo; $el.Stretch = 'Uniform'
+                $sz = $script:FxRng.Next(6, 13); $el.Width = $sz; $el.Height = $sz
+                $el.Fill = if ($i % 3 -eq 0) { $script:FxBrushes['Blade3'] } elseif ($i % 2 -eq 0) { $script:FxBrushes['Blade1'] } else { $script:FxBrushes['Blade2'] }
+                $x = ($sw / 2.0) + $script:FxRng.Next(-110, 111)
+                $y = ($sh / 2.0) + $script:FxRng.Next(-40, 41)
+                [System.Windows.Controls.Canvas]::SetLeft($el, $x); [System.Windows.Controls.Canvas]::SetTop($el, $y)
+                $tr = New-Object System.Windows.Media.TranslateTransform(0, 0)
+                $el.RenderTransform = $tr
+                $null = $fxCanvas.Children.Add($el)
+                $dur = $script:FxRng.Next(320, 520)
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim 0.0 ([double]$script:FxRng.Next(-110, 111)) $dur $cubicOut))
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 ([double]$script:FxRng.Next(-65, 66)) $dur $cubicOut))
+                $el.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 1.0 0.0 $dur $cubicIn))
+            }
+        }
+        'Explicit' {
+            # Rotating 5-stage combo visuals so repeated swear hits look fresh & escalate every time!
+            $expStyle = (($combo - 1) % 5)
+            $cx = $sw / 2.0; $cy = $sh / 2.0
+
+            if ($expStyle -eq 0 -or $expStyle -eq 4) {
+                # Stage 1 (& Stage 5 Overdrive): Jagged Crimson-Orange Comic Starburst
+                $bp = New-Object System.Windows.Shapes.Path
+                $bp.Data = $script:FxBurstGeo; $bp.Stretch = 'Uniform'
+                $sz = [Math]::Min(165.0, (98.0 + ($expStyle * 10.0)) * [Math]::Min(1.45, $sMult))
+                $bp.Width = $sz; $bp.Height = $sz
+                $bp.Fill = $script:FxBrushes['Exp1']; $bp.Stroke = $script:FxBrushes['Exp3']; $bp.StrokeThickness = 2.2
+                $bp.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+                $grp = New-Object System.Windows.Media.TransformGroup
+                $sc  = New-Object System.Windows.Media.ScaleTransform(0.22, 0.22)
+                $rot = New-Object System.Windows.Media.RotateTransform(-16.0)
+                $grp.Children.Add($sc); $grp.Children.Add($rot)
+                $bp.RenderTransform = $grp
+                [System.Windows.Controls.Canvas]::SetLeft($bp, $cx - ($sz / 2.0)); [System.Windows.Controls.Canvas]::SetTop($bp, $cy - ($sz / 2.0))
+                $null = $fxCanvas.Children.Add($bp)
+                $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 0.22 1.38 220 $cubicOut))
+                $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 0.22 1.38 220 $cubicOut))
+                $rot.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, (New-EaseAnim -16.0 22.0 440 $cubicOut))
+                $bp.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 0.96 0.0 450 $cubicOut))
+            }
+            if ($expStyle -eq 1 -or $expStyle -eq 4) {
+                # Stage 2 (& Stage 5): Dual Crossing Neon-Red / Gold X-Shock Slashes!
+                foreach ($ang in @(-26.0, 26.0)) {
+                    $bar = New-Object System.Windows.Controls.Border
+                    $bw = [Math]::Min($sw - 140.0, 260.0 * [Math]::Min(1.45, $sMult))
+                    $bar.Width = $bw; $bar.Height = 7.0; $bar.CornerRadius = [System.Windows.CornerRadius]::new(3.5)
+                    $bar.Background = if ($ang -lt 0) { $script:FxBrushes['Exp1'] } else { $script:FxBrushes['Exp2'] }
+                    $bar.BorderBrush = $script:FxBrushes['Exp3']; $bar.BorderThickness = [System.Windows.Thickness]::new(1.2)
+                    $bar.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+                    $grp = New-Object System.Windows.Media.TransformGroup
+                    $sc  = New-Object System.Windows.Media.ScaleTransform(0.10, 1.0)
+                    $rot = New-Object System.Windows.Media.RotateTransform($ang)
+                    $grp.Children.Add($sc); $grp.Children.Add($rot)
+                    $bar.RenderTransform = $grp
+                    [System.Windows.Controls.Canvas]::SetLeft($bar, $cx - ($bw / 2.0)); [System.Windows.Controls.Canvas]::SetTop($bar, $cy - 3.5)
+                    $null = $fxCanvas.Children.Add($bar)
+                    $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 0.10 1.25 180 $cubicOut))
+                    $bar.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 1.0 0.0 420 $cubicOut))
+                }
+            }
+            if ($expStyle -eq 2) {
+                # Stage 3: Radial Jagged Shock-Spikes shooting outward in 6 directions!
+                for ($k = 0; $k -lt 6; $k++) {
+                    $ang = ($k * 60.0) + $script:FxRng.Next(-10, 11)
+                    $rad = $ang * [Math]::PI / 180.0
+                    $sp = New-Object System.Windows.Shapes.Path
+                    $sp.Data = $script:FxSpikeGeo; $sp.Stretch = 'Fill'
+                    $sp.Width = 76.0 * [Math]::Min(1.4, $sMult); $sp.Height = 20.0 * [Math]::Min(1.3, $sMult)
+                    $sp.Fill = if ($k % 2 -eq 0) { $script:FxBrushes['Exp2'] } else { $script:FxBrushes['Exp1'] }
+                    $sp.Stroke = $script:FxBrushes['Exp3']; $sp.StrokeThickness = 1.2
+                    $sp.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+                    $grp = New-Object System.Windows.Media.TransformGroup
+                    $rot = New-Object System.Windows.Media.RotateTransform($ang)
+                    $tr  = New-Object System.Windows.Media.TranslateTransform(0.0, 0.0)
+                    $grp.Children.Add($rot); $grp.Children.Add($tr)
+                    $sp.RenderTransform = $grp
+                    [System.Windows.Controls.Canvas]::SetLeft($sp, $cx - ($sp.Width / 2.0)); [System.Windows.Controls.Canvas]::SetTop($sp, $cy - ($sp.Height / 2.0))
+                    $null = $fxCanvas.Children.Add($sp)
+                    $dist = 95.0 + ($sMult * 22.0)
+                    $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim 0.0 ([Math]::Cos($rad) * $dist) 380 $cubicOut))
+                    $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 ([Math]::Sin($rad) * [Math]::Min(70.0, $dist * 0.65)) 380 $cubicOut))
+                    $sp.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 1.0 0.0 420 $cubicOut))
+                }
+            }
+            if ($expStyle -eq 3 -or $expStyle -eq 4) {
+                # Stage 4 (& Stage 5): Spinning Double Shockwave Hexagons!
+                for ($hIdx = 0; $hIdx -lt 2; $hIdx++) {
+                    $hx = New-Object System.Windows.Shapes.Path
+                    $hx.Data = $script:FxHexGeo; $hx.Stretch = 'Uniform'
+                    $hsz = 92.0 + ($hIdx * 24.0)
+                    $hx.Width = $hsz; $hx.Height = $hsz
+                    $hx.Stroke = if ($hIdx -eq 0) { $script:FxBrushes['Exp1'] } else { $script:FxBrushes['Exp3'] }
+                    $hx.StrokeThickness = if ($hIdx -eq 0) { 4.2 } else { 2.4 }
+                    $hx.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+                    $grp = New-Object System.Windows.Media.TransformGroup
+                    $sc  = New-Object System.Windows.Media.ScaleTransform(0.35, 0.35)
+                    $rot = New-Object System.Windows.Media.RotateTransform($(if ($hIdx -eq 0) { 0.0 } else { 30.0 }))
+                    $grp.Children.Add($sc); $grp.Children.Add($rot)
+                    $hx.RenderTransform = $grp
+                    [System.Windows.Controls.Canvas]::SetLeft($hx, $cx - ($hsz / 2.0)); [System.Windows.Controls.Canvas]::SetTop($hx, $cy - ($hsz / 2.0))
+                    $null = $fxCanvas.Children.Add($hx)
+                    $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 0.35 (2.1 + ($hIdx * 0.4)) 460 $cubicOut))
+                    $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 0.35 (1.6 + ($hIdx * 0.3)) 460 $cubicOut))
+                    $rot.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, (New-EaseAnim 0.0 $(if ($hIdx -eq 0) { 65.0 } else { -55.0 }) 460 $cubicOut))
+                    $hx.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 0.96 0.0 480 $cubicOut))
+                }
+            }
+            # Flying rebel sparks on every combo hit
+            $shCnt = [Math]::Max(5, [int][Math]::Round(7 * $cMult))
+            for ($i = 0; $i -lt $shCnt; $i++) {
+                $el = New-Object System.Windows.Shapes.Path
+                $el.Data = if ($i % 2 -eq 0) { $script:FxDiamondGeo } else { $script:FxStarGeo }
+                $el.Stretch = 'Uniform'
+                $sz = $script:FxRng.Next(7, 15); $el.Width = $sz; $el.Height = $sz
+                $el.Fill = if ($i % 3 -eq 0) { $script:FxBrushes['Exp3'] } elseif ($i % 2 -eq 0) { $script:FxBrushes['Exp1'] } else { $script:FxBrushes['Exp2'] }
+                $x = $cx + $script:FxRng.Next(-130, 131)
+                $y = $cy + $script:FxRng.Next(-40, 41)
+                [System.Windows.Controls.Canvas]::SetLeft($el, $x); [System.Windows.Controls.Canvas]::SetTop($el, $y)
+                $tr = New-Object System.Windows.Media.TranslateTransform(0, 0)
+                $el.RenderTransform = $tr
+                $null = $fxCanvas.Children.Add($el)
+                $dur = $script:FxRng.Next(360, 560)
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim 0.0 ([double]$script:FxRng.Next(-135, 136)) $dur $cubicOut))
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 ([double]$script:FxRng.Next(-75, 76)) $dur $cubicOut))
+                $el.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 1.0 0.0 $dur $cubicIn))
+            }
+        }
+        'Ocean' {
+            # Seamless parallax curling ocean waves (soft edge-faded water silhouettes + bright foam crests) rolling LEFT -> RIGHT!
+            $waveFill1 = New-Object System.Windows.Media.LinearGradientBrush
+            $waveFill1.StartPoint = [System.Windows.Point]::new(0, 0); $waveFill1.EndPoint = [System.Windows.Point]::new(0, 1)
+            $waveFill1.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#22D3EE' 225), 0.0)))
+            $waveFill1.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#0284C7' 175), 0.58)))
+            $waveFill1.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#0284C7' 0), 1.0)))
+            $waveFill1.Freeze()
+
+            $waveFill2 = New-Object System.Windows.Media.LinearGradientBrush
+            $waveFill2.StartPoint = [System.Windows.Point]::new(0, 0); $waveFill2.EndPoint = [System.Windows.Point]::new(0, 1)
+            $waveFill2.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#38BDF8' 185), 0.0)))
+            $waveFill2.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#0369A1' 125), 0.65)))
+            $waveFill2.GradientStops.Add((New-Object System.Windows.Media.GradientStop((Convert-HexToColor '#0369A1' 0), 1.0)))
+            $waveFill2.Freeze()
+
+            for ($wIdx = 0; $wIdx -lt 3; $wIdx++) {
+                $wp = New-Object System.Windows.Shapes.Path
+                if ($wIdx -lt 2) {
+                    $wp.Data = $script:FxWaveGeo
+                    $wp.Fill = if ($wIdx -eq 0) { $waveFill2 } else { $waveFill1 }
+                    $wp.Stroke = $script:FxBrushes['Ocean3']
+                    $wp.StrokeThickness = if ($wIdx -eq 1) { 2.2 } else { 1.1 }
+                } else {
+                    # Crisp bright sea-foam curling crest outline surging smoothly across the front!
+                    $wp.Data = $script:FxWaveCrestGeo
+                    $wp.Stroke = $script:FxBrushes['Ocean3']
+                    $wp.StrokeThickness = 3.0
+                    $wp.StrokeStartLineCap = 'Round'; $wp.StrokeEndLineCap = 'Round'
+                }
+                $wp.OpacityMask = $script:WaveFadeMask
+                $wp.Stretch = 'Fill'
+                $wp.Width  = [Math]::Min($sw - 40.0, 740.0 + ($wIdx * 30.0))
+                $wp.Height = [Math]::Min(90.0, (54.0 + ($wIdx * 9.0)) * [Math]::Min(1.30, $sMult))
+                $startX = 16.0
+                $yPos   = $sh - $wp.Height - 12.0 - ($wIdx * 15.0)
+                [System.Windows.Controls.Canvas]::SetLeft($wp, $startX)
+                [System.Windows.Controls.Canvas]::SetTop($wp, [Math]::Max(16.0, $yPos))
+                $tr = New-Object System.Windows.Media.TranslateTransform(-160.0, 0.0)
+                $wp.RenderTransform = $tr
+                $null = $fxCanvas.Children.Add($wp)
+                # Parallax speeds: back wave rolls slower, front wave & foam crest surge faster!
+                $dur = 860 - ($wIdx * 90)
+                $fromX = -155.0 + ($wIdx * 20.0)
+                $toX   = [Math]::Max(140.0, ($sw - $wp.Width - 20.0) + 145.0)
+                $bobY  = if ($wIdx % 2 -eq 0) { -14.0 } else { 10.0 }
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim $fromX $toX $dur $cubicOut))
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 $bobY $dur $cubicOut))
+                $wp.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 0.96 0.0 $dur $cubicIn))
+            }
+            # Shimmering aqua foam spray arcing left -> right off the curling crests
+            $foamCnt = [Math]::Max(7, [int][Math]::Round(9 * $cMult))
+            for ($i = 0; $i -lt $foamCnt; $i++) {
+                $el = New-Object System.Windows.Shapes.Ellipse
+                $sz = $script:FxRng.Next(4, 10); $el.Width = $sz; $el.Height = $sz
+                $el.Fill = if ($i % 3 -eq 0) { $script:FxBrushes['Ocean3'] } elseif ($i % 2 -eq 0) { $script:FxBrushes['Ocean1'] } else { $script:FxBrushes['Ocean2'] }
+                $x = $script:FxRng.Next(45, [int]($sw * 0.62))
+                $y = $script:FxRng.Next([int]($sh * 0.42), [int]($sh - 28))
+                [System.Windows.Controls.Canvas]::SetLeft($el, $x); [System.Windows.Controls.Canvas]::SetTop($el, $y)
+                $tr = New-Object System.Windows.Media.TranslateTransform(0, 0)
+                $el.RenderTransform = $tr
+                $null = $fxCanvas.Children.Add($el)
+                $dur = $script:FxRng.Next(480, 780)
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim 0.0 ([double]$script:FxRng.Next(100, 210)) $dur $cubicOut))
+                $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 ([double]$script:FxRng.Next(-54, -14)) $dur $cubicOut))
+                $el.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim 0.96 0.0 $dur $cubicIn))
             }
         }
         'Joy' {
@@ -4621,6 +4928,7 @@ function Request-LyricsForTrack([string]$Title, [string]$Artist, [string]$TrackK
         return
     }
     $script:CurrentLyrics = @()
+    $script:FallbackUncensoredYrc = @()
     $script:LyricsStatus = 'loading'
     $lyricLine1.Text = [char]0x266A + '  Searching lyrics...'
     $lyricLine2.Text = ''
@@ -4666,37 +4974,45 @@ function Unmask-CensoredWord([string]$Token, [string]$PrevWord = '', [string]$Ne
     $nLow = ($NextWord -replace '[^a-zA-Z'']', '').ToLowerInvariant()
 
     $restored = $null
-    # 1) Partially masked words (e.g. f**k, sh*t, b***h, f***ing, m*****f***er)
-    if ($low -match '^f\*+k$')          { $restored = 'fuck' }
-    elseif ($low -match '^f\*+ks$')     { $restored = 'fucks' }
-    elseif ($low -match '^f\*+ked$')    { $restored = 'fucked' }
-    elseif ($low -match '^f\*+k?ing$')  { $restored = 'fucking' }
-    elseif ($low -match '^f\*+k?in$')   { $restored = 'fuckin' }
-    elseif ($low -match '^f\*+k?er$')   { $restored = 'fucker' }
-    elseif ($low -match '^f\*+k?ers$')  { $restored = 'fuckers' }
-    elseif ($low -match '^m\*+f\*+er$') { $restored = 'motherfucker' }
-    elseif ($low -match '^m\*+f\*+ers$'){ $restored = 'motherfuckers' }
-    elseif ($low -match '^m\*+f\*+ing$'){ $restored = 'motherfucking' }
-    elseif ($low -match '^s[h\*]\*+t$') { $restored = 'shit' }
-    elseif ($low -match '^s[h\*]\*+ts$'){ $restored = 'shits' }
-    elseif ($low -match '^s[h\*]\*+ty$'){ $restored = 'shitty' }
-    elseif ($low -match '^b\*+ch$')     { $restored = 'bitch' }
-    elseif ($low -match '^b\*+ches$')   { $restored = 'bitches' }
-    elseif ($low -match '^b\*+s\*+t$')  { $restored = 'bullshit' }
-    elseif ($low -match '^b\*+tard$')   { $restored = 'bastard' }
-    elseif ($low -match '^a\*+$' -and $low.Length -eq 3) { $restored = 'ass' }
-    elseif ($low -match '^a\*+hole$')   { $restored = 'asshole' }
-    elseif ($low -match '^a\*+holes$')  { $restored = 'assholes' }
-    elseif ($low -match '^d\*+n$')      { $restored = 'damn' }
-    elseif ($low -match '^g\*+d\*+n$')  { $restored = 'goddamn' }
-    elseif ($low -match '^h\*+l$' -and $low.Length -eq 4) { $restored = 'hell' }
+    # 1) Partially masked words (e.g. f**k, ****ing, w**ker, b***s, c***s, sh*t, b***h, m*****f***er)
+    if ($low -match '^f\*+k$')                { $restored = 'fuck' }
+    elseif ($low -match '^f\*+ks$')           { $restored = 'fucks' }
+    elseif ($low -match '^(f\*+k?|\*{4})ed$') { $restored = 'fucked' }
+    elseif ($low -match '^(f\*+k?|\*{4})ing$'){ $restored = 'fucking' }
+    elseif ($low -match '^(f\*+k?|\*{4})in$') { $restored = 'fuckin' }
+    elseif ($low -match '^(f\*+k?|\*{4})er$') { $restored = 'fucker' }
+    elseif ($low -match '^(f\*+k?|\*{4})ers$'){ $restored = 'fuckers' }
+    elseif ($low -match '^m\*+f\*+er$')       { $restored = 'motherfucker' }
+    elseif ($low -match '^m\*+f\*+ers$')      { $restored = 'motherfuckers' }
+    elseif ($low -match '^m\*+f\*+ing$')      { $restored = 'motherfucking' }
+    elseif ($low -match '^s[h\*]\*+t$')       { $restored = 'shit' }
+    elseif ($low -match '^s[h\*]\*+ts$')      { $restored = 'shits' }
+    elseif ($low -match '^s[h\*]\*+ty$')      { $restored = 'shitty' }
+    elseif ($low -match '^b\*+ch$')           { $restored = 'bitch' }
+    elseif ($low -match '^b\*+ches$')         { $restored = 'bitches' }
+    elseif ($low -match '^b\*+s\*+t$')        { $restored = 'bullshit' }
+    elseif ($low -match '^b\*+tard$')         { $restored = 'bastard' }
+    elseif ($low -match '^b\*{3}s$')          { $restored = 'balls' }
+    elseif ($low -match '^w\*{2}ker$')        { $restored = 'wanker' }
+    elseif ($low -match '^w\*{2}kers$')       { $restored = 'wankers' }
+    elseif ($low -match '^w\*{2}k$')          { $restored = 'wank' }
+    elseif ($low -match '^c\*{3}s$')          { $restored = 'cunts' }
     elseif ($low -match '^c\*+t$' -and $low.Length -eq 4) { $restored = 'cunt' }
+    elseif ($low -match '^a\*+$' -and $low.Length -eq 3)  { $restored = 'ass' }
+    elseif ($low -match '^a\*+hole$')         { $restored = 'asshole' }
+    elseif ($low -match '^a\*+holes$')        { $restored = 'assholes' }
+    elseif ($low -match '^d\*+n$')            { $restored = 'damn' }
+    elseif ($low -match '^g\*+d\*+n$')        { $restored = 'goddamn' }
+    elseif ($low -match '^h\*+l$' -and $low.Length -eq 4) { $restored = 'hell' }
     elseif ($low -match '^d\*+k$' -and $low.Length -eq 4) { $restored = 'dick' }
+    elseif ($low -match '^d\*+ks$' -and $low.Length -eq 5){ $restored = 'dicks' }
     elseif ($low -match '^c\*+k$' -and $low.Length -eq 4) { $restored = 'cock' }
-    elseif ($low -match '^p\*+sy$')     { $restored = 'pussy' }
+    elseif ($low -match '^c\*+ks$' -and $low.Length -eq 5){ $restored = 'cocks' }
+    elseif ($low -match '^p\*+sy$')           { $restored = 'pussy' }
     elseif ($low -match '^p\*+s$' -and $low.Length -eq 4) { $restored = 'piss' }
-    elseif ($low -match '^w\*+re$')     { $restored = 'whore' }
-    elseif ($low -match '^s\*+ut$')     { $restored = 'slut' }
+    elseif ($low -match '^t\*+ts$' -and $low.Length -eq 4){ $restored = 'tits' }
+    elseif ($low -match '^w\*+re$')           { $restored = 'whore' }
+    elseif ($low -match '^s\*+ut$')           { $restored = 'slut' }
     elseif ($low -match '^n\*+a$' -and $low.Length -eq 5) { $restored = 'nigga' }
     elseif ($low -match '^n\*+as$' -and $low.Length -eq 6){ $restored = 'niggas' }
     elseif ($low -match '^\*+$') {
@@ -4706,11 +5022,11 @@ function Unmask-CensoredWord([string]$Token, [string]$PrevWord = '', [string]$Ne
                 $restored = 'fucking'
             }
         } elseif ($low.Length -eq 4) {
-            if ($pLow -in @('the','as','what','who','why','how','where','don''t','dont','give','a','to','no')) {
+            if ($pLow -in @('the','as','what','who','why','how','where','don''t','dont','give','a','to','no','so','just','go','then','and')) {
                 $restored = 'fuck'
             } elseif ($pLow -in @('my','this','that','some','bull','talk','talking','talkin','real','holy','deep','same','old')) {
                 $restored = 'shit'
-            } elseif ($nLow -in @('up','off','out','with','around','you','me','em','them','it','that','this')) {
+            } elseif ($nLow -in @('up','off','out','with','around','you','me','em','them','it','that','this','all','him','her','us')) {
                 $restored = 'fuck'
             }
         } elseif ($low.Length -eq 5) {
@@ -4737,14 +5053,14 @@ function Uncensor-LyricsWithReference($TargetLines, $RefLines) {
         $yWords = @($ln.Text -split '\s+' | Where-Object { $_ -ne '' })
         if ($yWords.Count -eq 0) { continue }
 
-        # Find best uncensored reference line (by timestamp proximity + shared non-censored words)
+        # Find best uncensored reference line (by timestamp proximity + shared words + same-length bonus)
         $bestRefWords = $null
         $bestScore = -1.0
         $yCleanSet = @{}
         foreach ($yw in $yWords) {
             if ($yw -notmatch '\*') {
                 $c = ($yw -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
-                if ($c.Length -ge 2) { $yCleanSet[$c] = $true }
+                if ($c.Length -ge 1) { $yCleanSet[$c] = $true }
             }
         }
         foreach ($rl in $refArr) {
@@ -4754,15 +5070,16 @@ function Uncensor-LyricsWithReference($TargetLines, $RefLines) {
             $timeScore = 0.0
             if ($rl.PSObject.Properties['TimeSec'] -and $ln.PSObject.Properties['TimeSec']) {
                 $dt = [Math]::Abs([double]$rl.TimeSec - [double]$ln.TimeSec)
-                if ($dt -le 3.0) { $timeScore = 3.0 - $dt }
+                if ($dt -le 5.0) { $timeScore = 5.0 - $dt }
             }
             $overlap = 0
             foreach ($rw in $rWords) {
                 $rc = ($rw -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
-                if ($rc.Length -ge 2 -and $yCleanSet.ContainsKey($rc)) { $overlap++ }
+                if ($rc.Length -ge 1 -and $yCleanSet.ContainsKey($rc)) { $overlap++ }
             }
-            $score = ($overlap * 2.0) + $timeScore
-            if ($overlap -ge 2 -and $score -gt $bestScore) {
+            $lenBonus = if ($rWords.Count -eq $yWords.Count) { 2.5 } else { 0.0 }
+            $score = ($overlap * 2.0) + $timeScore + $lenBonus
+            if (($overlap -ge 2 -or ($overlap -ge 1 -and ($rWords.Count -eq $yWords.Count -or $timeScore -gt 1.0))) -and $score -gt $bestScore) {
                 $bestScore = $score
                 $bestRefWords = $rWords
             }
@@ -4776,23 +5093,44 @@ function Uncensor-LyricsWithReference($TargetLines, $RefLines) {
             $nextW = if (($i + 1) -lt $yWords.Count) { $yWords[$i + 1] } else { '' }
             $replacement = $null
 
-            # Try exact slot or neighbor match from uncensored reference line
+            # Try wildcard pattern, exact slot, or neighbor match from uncensored reference line
             if ($null -ne $bestRefWords) {
                 $pClean = ($prevW -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
                 $nClean = ($nextW -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant()
-                $lead = ''; $trail = ''
-                if ($tok -match '^([^a-zA-Z\*]*)([a-zA-Z\*]+)([^a-zA-Z\*]*)$') { $lead = $Matches[1]; $trail = $Matches[3] }
+                $lead = ''; $core = $tok; $trail = ''
+                if ($tok -match '^([^a-zA-Z\*]*)([a-zA-Z\*]+)([^a-zA-Z\*]*)$') { $lead = $Matches[1]; $core = $Matches[2]; $trail = $Matches[3] }
+
+                # Build wildcard regex from masked core (e.g. w**ker -> ^w..ker$, ****ing -> ^....ing$)
+                $wildRx = '^' + (([regex]::Escape($core)) -replace '\\\*', '.') + '$'
 
                 $candWord = $null
-                # 1) Exact neighbor bracket match (prev + next)
-                for ($j = 0; $j -lt $bestRefWords.Count; $j++) {
-                    $rp = if ($j -gt 0) { ($bestRefWords[$j - 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
-                    $rn = if (($j + 1) -lt $bestRefWords.Count) { ($bestRefWords[$j + 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
-                    if (($pClean -ne '' -and $rp -eq $pClean) -and ($nClean -ne '' -and $rn -eq $nClean)) {
-                        $candWord = $bestRefWords[$j]; break
+                # 1) Same word count + wildcard match at exact position $i (100% precision!)
+                if ($bestRefWords.Count -eq $yWords.Count) {
+                    $cAtI = $bestRefWords[$i] -replace '^[^a-zA-Z0-9'']+|[^a-zA-Z0-9'']+$', ''
+                    if ($cAtI -match $wildRx) { $candWord = $bestRefWords[$i] }
+                }
+                # 2) Wildcard regex match near index $i (handles slight word-split differences!)
+                if (-not $candWord) {
+                    for ($j = [Math]::Max(0, $i - 3); $j -le [Math]::Min($bestRefWords.Count - 1, $i + 3); $j++) {
+                        $cj = $bestRefWords[$j] -replace '^[^a-zA-Z0-9'']+|[^a-zA-Z0-9'']+$', ''
+                        if ($cj -match $wildRx) { $candWord = $bestRefWords[$j]; break }
                     }
                 }
-                # 2) Single neighbor + close index match
+                # 3) Exact neighbor bracket match (prev + next)
+                if (-not $candWord) {
+                    for ($j = 0; $j -lt $bestRefWords.Count; $j++) {
+                        $rp = if ($j -gt 0) { ($bestRefWords[$j - 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
+                        $rn = if (($j + 1) -lt $bestRefWords.Count) { ($bestRefWords[$j + 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
+                        if (($pClean -ne '' -and $rp -eq $pClean) -and ($nClean -ne '' -and $rn -eq $nClean)) {
+                            $candWord = $bestRefWords[$j]; break
+                        }
+                    }
+                }
+                # 4) Same word count -> exact positional match
+                if (-not $candWord -and $bestRefWords.Count -eq $yWords.Count) {
+                    $candWord = $bestRefWords[$i]
+                }
+                # 5) Single neighbor + close index match
                 if (-not $candWord) {
                     for ($j = [Math]::Max(0, $i - 2); $j -le [Math]::Min($bestRefWords.Count - 1, $i + 2); $j++) {
                         $rp = if ($j -gt 0) { ($bestRefWords[$j - 1] -replace '[^a-zA-Z0-9'']', '').ToLowerInvariant() } else { '' }
@@ -4801,10 +5139,6 @@ function Uncensor-LyricsWithReference($TargetLines, $RefLines) {
                             $candWord = $bestRefWords[$j]; break
                         }
                     }
-                }
-                # 3) Same word count -> exact positional match
-                if (-not $candWord -and $bestRefWords.Count -eq $yWords.Count) {
-                    $candWord = $bestRefWords[$i]
                 }
 
                 if ($candWord -and ($candWord -notmatch '\*')) {
@@ -4873,6 +5207,13 @@ function Poll-PendingLyrics {
         $existing = if ($script:LyricsCache.ContainsKey($key)) { $script:LyricsCache[$key] } else { $script:CurrentLyrics }
         if ($existing -and @($existing).Count -gt 0) {
             $didChange = Uncensor-LyricsWithReference $existing $refLines
+            # Ironclad guarantee: if any '*' censor still remains and LRCLIB has clean timed syncedLyrics, use LRCLIB!
+            if ((Test-HasCensoredLyrics $existing) -and $refLines.Count -gt 0 -and $refLines[0].PSObject.Properties['TimeSec'] -and -not (Test-HasCensoredLyrics $refLines)) {
+                $script:LyricsCache[$key] = $refLines
+                if ($key -eq $script:CurrentLyricsTrack) { $script:CurrentLyrics = $refLines }
+                $existing = $refLines
+                $didChange = $true
+            }
             Analyze-SongContext $existing $songTitle.Text $artistName.Text
             if ($didChange -and $key -eq $script:CurrentLyricsTrack) {
                 $script:LastLyricIndex = -99
@@ -4883,7 +5224,6 @@ function Poll-PendingLyrics {
     }
 
     $parsed = @()
-    $needsLrcUncensor = $false
     if (-not $task.IsFaulted -and -not $task.IsCanceled) {
         try {
             if ($stage -eq 'yrc_search') {
@@ -4918,15 +5258,24 @@ function Poll-PendingLyrics {
                     $yrcObj = Get-JsonProp $json 'yrc'
                     $yrcStr = Get-JsonProp $yrcObj 'lyric'
                     if (-not [string]::IsNullOrWhiteSpace($yrcStr)) {
-                        $parsed = @(Parse-YrcLyrics $yrcStr)
-                        if (Test-HasCensoredLyrics $parsed) {
-                            # First try NetEase's own LRC track if it is uncensored, then schedule LRCLIB uncensor merge
+                        $yrcCand = @(Parse-YrcLyrics $yrcStr)
+                        if (Test-HasCensoredLyrics $yrcCand) {
+                            # NetEase censored this track! First check NetEase's own LRC if uncensored; otherwise skip straight to LRCLIB original lyrics!
                             $lrcObj = Get-JsonProp $json 'lrc'
                             $lrcStr = Get-JsonProp $lrcObj 'lyric'
                             if (-not [string]::IsNullOrWhiteSpace($lrcStr) -and ($lrcStr -notmatch '\*')) {
-                                [void](Uncensor-LyricsWithReference $parsed (Parse-LrcLyrics $lrcStr))
+                                [void](Uncensor-LyricsWithReference $yrcCand (Parse-LrcLyrics $lrcStr))
                             }
-                            if (Test-HasCensoredLyrics $parsed) { $needsLrcUncensor = $true }
+                            if (Test-HasCensoredLyrics $yrcCand) {
+                                # Save unmasked copy only as last-resort backup if LRCLIB has nothing, and immediately fetch original uncensored LRCLIB!
+                                [void](Uncensor-LyricsWithReference $yrcCand @())
+                                $script:FallbackUncensoredYrc = $yrcCand
+                                $parsed = @()
+                            } else {
+                                $parsed = $yrcCand
+                            }
+                        } else {
+                            $parsed = $yrcCand
                         }
                     }
                 }
@@ -4936,9 +5285,8 @@ function Poll-PendingLyrics {
                 $gotDur = Get-JsonProp $json 'duration'
                 $targetDur = $script:TrackDuration.TotalSeconds
                 $durOk = ($targetDur -le 5 -or $null -eq $gotDur -or [Math]::Abs([double]$gotDur - $targetDur) -le 4.5)
-                if ($synced -and $durOk) {
+                if ($synced -and $durOk -and ($synced -notmatch '\*')) {
                     $parsed = @(Parse-LrcLyrics $synced)
-                    if (Test-HasCensoredLyrics $parsed) { [void](Uncensor-LyricsWithReference $parsed @()) }
                 }
             } elseif ($stage -eq 'search') {
                 $json = $task.Result | ConvertFrom-Json
@@ -4955,7 +5303,8 @@ function Poll-PendingLyrics {
                         $durDiff = if ($targetDur -gt 5 -and $null -ne $candDur) { [Math]::Abs([double]$candDur - $targetDur) } else { 5.0 }
                         $hasWordTs = ($synced -match '<\d{1,2}:\d{2}(?:\.\d{1,3})?>')
                         $wordBonus = if ($hasWordTs) { 2.5 } else { 0.0 }
-                        $score = $durDiff - $wordBonus
+                        $censorPenalty = if ($synced -match '\*') { 50.0 } else { 0.0 }
+                        $score = $durDiff - $wordBonus + $censorPenalty
                         if ($score -lt $bestScore) {
                             $bestScore = $score
                             $bestParsed = $cand
@@ -4968,7 +5317,7 @@ function Poll-PendingLyrics {
         } catch {}
     }
 
-    # Seamless fallback chain: yrc_search/yrc_fetch -> LRCLIB /api/get -> LRCLIB /api/search
+    # Seamless fallback chain: yrc_search/yrc_fetch -> LRCLIB /api/get -> LRCLIB /api/search -> unmasked YRC backup
     if ($parsed.Count -eq 0 -and ($stage -eq 'yrc_search' -or $stage -eq 'yrc_fetch')) {
         $script:PendingLyricsKey = $key; $script:PendingLyricsStage = 'get'; $script:PendingLyricsQuery = $query
         try { $script:PendingLyricsTask = $script:HttpClient.GetStringAsync($script:PendingLrcGetUrl); return } catch { $script:PendingLyricsTask = $null }
@@ -4977,6 +5326,9 @@ function Poll-PendingLyrics {
         $searchUrl = "https://lrclib.net/api/search?q=$([Uri]::EscapeDataString($query))"
         $script:PendingLyricsKey = $key; $script:PendingLyricsStage = 'search'; $script:PendingLyricsQuery = $query
         try { $script:PendingLyricsTask = $script:HttpClient.GetStringAsync($searchUrl); return } catch { $script:PendingLyricsTask = $null }
+    }
+    if ($parsed.Count -eq 0 -and $script:FallbackUncensoredYrc.Count -gt 0) {
+        $parsed = $script:FallbackUncensoredYrc
     }
 
     $script:LyricsCache[$key] = $parsed
@@ -4991,12 +5343,6 @@ function Poll-PendingLyrics {
         }
         Update-LyricsVisibility
         Render-ProgressFromTimeline
-    }
-
-    # If YRC had censored asterisks, seamlessly fetch uncensored words from LRCLIB in the background!
-    if ($needsLrcUncensor -and $parsed.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($script:PendingLrcGetUrl)) {
-        $script:PendingLyricsKey = $key; $script:PendingLyricsStage = 'yrc_uncensor'; $script:PendingLyricsQuery = $query
-        try { $script:PendingLyricsTask = $script:HttpClient.GetStringAsync($script:PendingLrcGetUrl) } catch { $script:PendingLyricsTask = $null }
     }
 }
 
@@ -5250,6 +5596,33 @@ function Animate-WordPop($Tb, $Sc, $Tr, [string]$FxType, [bool]$IsBigSub) {
             $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 1.0 1.12 240 $cubicOut))
             $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 1.0 1.12 240 $cubicOut))
             $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim -3.0 2.0 260 $cubicOut))
+        }
+        'Smoke' {
+            # Dreamy hazy swell & float upward
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 0.96 1.18 280 $cubicOut))
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 0.96 1.18 280 $cubicOut))
+            $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 2.0 ($lift * 1.4) 300 $cubicOut))
+        }
+        'Blade' {
+            # Razor-sharp diagonal slice snap
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 1.32 1.14 130 $cubicOut))
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 1.24 1.12 130 $cubicOut))
+            $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim -8.0 2.0 130 $cubicOut))
+            $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 3.0 ($lift * 1.1) 130 $cubicOut))
+        }
+        'Explicit' {
+            # Heavy rebellious punch + snappy jolt
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 1.34 1.18 150 $backOut))
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 1.34 1.18 150 $backOut))
+            $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim -5.0 0.0 150 $backOut))
+            $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 0.0 ($lift * 1.4) 140 $cubicOut))
+        }
+        'Ocean' {
+            # Smooth wavey liquid sway left -> right + buoyant bob
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, (New-EaseAnim 1.0 1.18 220 $cubicOut))
+            $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, (New-EaseAnim 1.0 1.18 220 $cubicOut))
+            $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, (New-EaseAnim -7.0 4.0 260 $cubicOut))
+            $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, (New-EaseAnim 3.0 ($lift * 1.15) 240 $cubicOut))
         }
         'Joy' {
             # Cheerful bouncy lift
