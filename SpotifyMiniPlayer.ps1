@@ -10,7 +10,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.1.3'
+$script:AppVersion = '1.1.4'
 $script:UpdateRepo = 'starcraft766/spotify-mini-player'
 
 # Yield CPU priority to games so the widget never competes with gameplay
@@ -367,6 +367,8 @@ $script:Settings = [pscustomobject]@{
     SubtitleLeft     = -1.0
     SubtitleTop      = -1.0
     GameModeLowGpu   = $true          # True = ultra-lightweight rendering
+    SmoothInGameFx   = $true          # True = full 60fps lyrics/FX even while a fullscreen game is focused
+    ResourcePriority = 'Normal'       # Eco | Normal | High (process CPU/UI priority)
     ClickThrough     = $false         # Manual click-through override
     AutoClickThrough = $false         # Keep island interactive for in-game cursors by default (no focus steal via WS_EX_NOACTIVATE)
     DynamicIsland    = $false         # Collapses to sleek Micro Pill instead of hiding completely
@@ -436,6 +438,12 @@ function Load-Settings {
 
         $v = Get-JsonProp $loaded 'GameModeLowGpu'
         if ($null -ne $v) { $script:Settings.GameModeLowGpu = [bool]$v }
+
+        $v = Get-JsonProp $loaded 'SmoothInGameFx'
+        if ($null -ne $v) { $script:Settings.SmoothInGameFx = [bool]$v }
+
+        $v = Get-JsonProp $loaded 'ResourcePriority'
+        if ($v -in @('Eco', 'Normal', 'High')) { $script:Settings.ResourcePriority = $v }
 
         $v = Get-JsonProp $loaded 'ClickThrough'
         if ($null -ne $v) { $script:Settings.ClickThrough = [bool]$v }
@@ -1684,6 +1692,49 @@ function New-TrayIcon([string]$HexColor = '#1DB954') {
                                             </Grid>
                                         </Border>
 
+                                        <!-- Keep Smooth FX In-Game Card -->
+                                        <Border x:Name="SmoothInGameCard" CornerRadius="12" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" Padding="11,8" Margin="0,0,0,8" Cursor="Hand">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                    <TextBlock Text="Keep Smooth FX In-Game" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="SmoothInGameSubText" Text="Full 60 FPS lyrics &amp; FX while gaming" FontSize="9" Foreground="#9696AC"/>
+                                                </StackPanel>
+                                                <Border x:Name="SmoothInGameSwitchTrack" Grid.Column="1" Width="34" Height="18" CornerRadius="9" Background="#1DB954" VerticalAlignment="Center">
+                                                    <Ellipse x:Name="SmoothInGameSwitchKnob" Width="12" Height="12" Fill="#FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="3"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+
+                                        <!-- Resource / CPU Priority 3-Way Selector Card -->
+                                        <Border x:Name="ResourcePrioCard" CornerRadius="12" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" Padding="11,9" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,7">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="RESOURCE PRIORITY" FontSize="9.5" FontWeight="Bold" Foreground="#9A9AB0" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="ResourcePrioBadge" Grid.Column="1" Text="NORMAL" FontSize="9.5" FontWeight="Bold" Foreground="#1DB954" VerticalAlignment="Center"/>
+                                                </Grid>
+                                                <Border CornerRadius="10" Background="#18000000" BorderBrush="#1EFFFFFF" BorderThickness="1" Padding="3">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button x:Name="PrioEcoBtn" Grid.Column="0" Style="{StaticResource SegmentBtn}" Content="Eco" Padding="6,5"/>
+                                                        <Button x:Name="PrioNormalBtn" Grid.Column="1" Style="{StaticResource SegmentBtn}" Content="Normal" Padding="6,5"/>
+                                                        <Button x:Name="PrioHighBtn" Grid.Column="2" Style="{StaticResource SegmentBtn}" Content="High" Padding="6,5"/>
+                                                    </Grid>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+
                                         <!-- Click-Through 3-Way Segmented Control Card -->
                                         <Border x:Name="ClickModeCard" CornerRadius="12" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" Padding="11,9" Margin="0,0,0,8">
                                             <StackPanel>
@@ -1871,6 +1922,14 @@ $clickOffBtn        = $window.FindName('ClickOffBtn')
 $clickAutoBtn       = $window.FindName('ClickAutoBtn')
 $clickAlwaysBtn     = $window.FindName('ClickAlwaysBtn')
 $gameModeCard       = $window.FindName('GameModeCard')
+$smoothInGameCard   = $window.FindName('SmoothInGameCard')
+$smoothInGameSubText = $window.FindName('SmoothInGameSubText')
+$smoothInGameSwitchTrack = $window.FindName('SmoothInGameSwitchTrack')
+$smoothInGameSwitchKnob  = $window.FindName('SmoothInGameSwitchKnob')
+$resourcePrioBadge  = $window.FindName('ResourcePrioBadge')
+$prioEcoBtn         = $window.FindName('PrioEcoBtn')
+$prioNormalBtn      = $window.FindName('PrioNormalBtn')
+$prioHighBtn        = $window.FindName('PrioHighBtn')
 $gameGrad1          = $window.FindName('GameGrad1')
 $gameIconBadge      = $window.FindName('GameIconBadge')
 $gameIconPath       = $window.FindName('GameIconPath')
@@ -2411,11 +2470,48 @@ function Get-FxIntensityConfig {
 $script:LastWordFxType  = ''
 $script:WordFxCombo     = 1
 
+function Test-ShouldThrottleInGame {
+    return ($script:InFullscreenGame -and (-not $script:Settings.SmoothInGameFx -or $script:Settings.GameModeLowGpu))
+}
+
+function Apply-ProcessPriority {
+    try {
+        $mode = $script:Settings.ResourcePriority
+        if ($script:Settings.GameModeLowGpu) { $mode = 'Eco' }
+        $prio = switch ($mode) {
+            'High'   { [System.Diagnostics.ProcessPriorityClass]::High }
+            'Normal' { [System.Diagnostics.ProcessPriorityClass]::Normal }
+            default  { [System.Diagnostics.ProcessPriorityClass]::BelowNormal }
+        }
+        [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = $prio
+    } catch {}
+}
+
+function Set-ResourcePriority([string]$Level) {
+    if ($Level -notin @('Eco', 'Normal', 'High')) { return }
+    $script:Settings.ResourcePriority = $Level
+    if ($Level -eq 'High' -and $script:Settings.GameModeLowGpu) {
+        $script:Settings.GameModeLowGpu = $false
+        if ($script:TrayGameModeItem) { $script:TrayGameModeItem.Checked = $false }
+    }
+    if ($Level -eq 'High') { $script:Settings.SmoothInGameFx = $true }
+    Save-Settings
+    Apply-ProcessPriority
+    Update-BeatTimerCadence
+    Update-PillHighlights
+}
+
+function Update-BeatTimerCadence {
+    $throttle = Test-ShouldThrottleInGame
+    $targetMs = if ($throttle) { 90 } elseif ($script:Settings.GameModeLowGpu) { 33 } elseif ($script:Settings.SmoothInGameFx) { 16 } else { 33 }
+    $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($targetMs)
+}
+
 function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
     if ([string]::IsNullOrWhiteSpace($FxType)) { return }
     if (-not $script:Settings.ScreenWordFx -and -not $Force) { return }
-    # Never spawn a 3rd transparent layered FX window over fullscreen DirectX games (e.g. Sea of Thieves) — eliminates DWM GPU stutter!
-    if ($script:InFullscreenGame -and -not $Force) { return }
+    # Skip 3rd transparent layered FX window only when throttling in-game
+    if ((Test-ShouldThrottleInGame) -and -not $Force) { return }
     $cfg = Get-FxIntensityConfig
     $now = [DateTimeOffset]::UtcNow
     $elapsedMs = ($now - $script:LastScreenFxUtc).TotalMilliseconds
@@ -2871,8 +2967,8 @@ $script:SonicArcGeo.Freeze()
 
 function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
     if (-not $script:Settings.DrumHitFx -and -not $Force) { return }
-    # Pause continuous bass-drop layered repaints while a fullscreen DirectX game is focused so DWM never stutters the game!
-    if ($script:InFullscreenGame -and -not $Force) { return }
+    # Pause continuous bass-drop layered repaints only when throttling in-game
+    if ((Test-ShouldThrottleInGame) -and -not $Force) { return }
     $bScale = [double]$script:Settings.BassFxScale
     if ($bScale -le 0.02 -and -not $Force) { return }
     if ($bScale -le 0.02) { $bScale = 0.55 }
@@ -3152,13 +3248,13 @@ function Update-CardClip {
 }
 $cardInnerGrid.Add_SizeChanged({ Update-CardClip })
 
-# Animation helper (SoftwareOnly-friendly framerate so DWM never stutters DirectX games or Xbox App)
+# Animation helper (full 60fps when SmoothInGameFx is enabled, throttled in Low-GPU mode)
 function New-EaseAnim([double]$From, [double]$To, [int]$DurationMs, $Ease) {
     $anim = New-Object System.Windows.Media.Animation.DoubleAnimation
     $anim.From = $From; $anim.To = $To
     $anim.Duration = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds($DurationMs))
     if ($null -ne $Ease) { $anim.EasingFunction = $Ease }
-    $fps = if ($script:InFullscreenGame -or $script:Settings.GameModeLowGpu) { 24 } else { 36 }
+    $fps = if ((Test-ShouldThrottleInGame) -or $script:Settings.GameModeLowGpu) { 30 } else { 60 }
     [System.Windows.Media.Animation.Timeline]::SetDesiredFrameRate($anim, $fps)
     return $anim
 }
@@ -3203,8 +3299,9 @@ $script:BeatTimer.Add_Tick({
     if ($script:IsDraggingSubtitle -or $script:IsDraggingWidget) { return }
     if ((-not $script:IsCardShown -and -not $subtitleWindow.IsVisible) -or -not $script:WasPlaying) { return }
 
-    # ZERO-LAG FULLSCREEN GAME FAST PATH: skip 60fps audio meters, spectrum bars & glow repaints while DirectX game has focus!
-    if (-not $script:InFullscreenGame) {
+    # Fullscreen throttle path (only active when SmoothInGameFx is OFF or Gaming Mode is ON)
+    $throttleNow = Test-ShouldThrottleInGame
+    if (-not $throttleNow) {
         $peak = [double][SpotifyAudioMixer]::GetSpotifyPeak()
         $script:BeatPhase += 0.14
 
@@ -3246,7 +3343,7 @@ $script:BeatTimer.Add_Tick({
             $span = [Math]::Max(0.45, ($script:CurrentLyricEndSec - $script:CurrentLyricStartSec))
             $kProg = [Math]::Min(1.0, [Math]::Max(0.0, ($livePos - $script:CurrentLyricStartSec) / $span))
 
-            if (-not $script:InFullscreenGame) {
+            if (-not $throttleNow) {
                 $progStep = if ($script:Settings.GameModeLowGpu) { 0.08 } else { 0.015 }
                 if ($subtitleWindow.IsVisible -and [Math]::Abs($kProg - $script:LastSubGlowProg) -ge $progStep) {
                     $script:LastSubGlowProg = $kProg
@@ -3372,9 +3469,8 @@ function Update-EffectiveClickThrough {
         # Auto-switch BeatTimer to ultra-light 90ms lyric-only cadence during fullscreen DirectX games (zero DWM/GPU contention!)
         if ($inGameNow -ne $script:InFullscreenGame) {
             $script:InFullscreenGame = $inGameNow
-            $targetMs = if ($inGameNow) { 90 } elseif ($script:Settings.GameModeLowGpu) { 50 } else { 33 }
-            $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($targetMs)
-            if ($inGameNow) {
+            Update-BeatTimerCadence
+            if (Test-ShouldThrottleInGame) {
                 if ($fxWindow.IsVisible) { $fxCanvas.Children.Clear(); $fxWindow.Hide() }
                 if ($subFxCanvas) { $subFxCanvas.Children.Clear() }
             }
@@ -3942,6 +4038,31 @@ function Update-PillHighlights {
         }
     }
 
+    if ($smoothInGameSwitchTrack) {
+        $active = ($script:Settings.SmoothInGameFx -and -not $script:Settings.GameModeLowGpu)
+        $smoothInGameSwitchTrack.Background = if ($active) { $switchOnBg } else { $switchOffBg }
+        $smoothInGameSwitchKnob.HorizontalAlignment = if ($active) { [System.Windows.HorizontalAlignment]::Right } else { [System.Windows.HorizontalAlignment]::Left }
+        if ($smoothInGameSubText) {
+            $smoothInGameSubText.Text = if ($active) { 'Normal priority • Full 60 FPS lyrics & FX while gaming' } elseif ($script:Settings.GameModeLowGpu) { 'Paused while Low-GPU Gaming Mode is active' } else { 'Off • Widget pauses animations during fullscreen games' }
+        }
+    }
+    if ($prioEcoBtn) {
+        $effPrio = if ($script:Settings.GameModeLowGpu) { 'Eco' } else { $script:Settings.ResourcePriority }
+        foreach ($pair in @(@($prioEcoBtn, 'Eco'), @($prioNormalBtn, 'Normal'), @($prioHighBtn, 'High'))) {
+            $b = $pair[0]; $k = $pair[1]
+            $isAct = ($effPrio -eq $k)
+            $b.Background = if ($isAct) { $tabActiveBg } else { $tabIdleBg }
+            $b.Foreground = if ($isAct) { [System.Windows.Media.Brushes]::White } else { $tabIdleFg }
+        }
+        if ($resourcePrioBadge) {
+            $resourcePrioBadge.Text = switch ($effPrio) {
+                'High'   { 'HIGH (BOOST)' }
+                'Normal' { 'NORMAL' }
+                default  { 'ECO (LOW)' }
+            }
+            $resourcePrioBadge.Foreground = if ($effPrio -eq 'Eco') { New-HexBrush '#8E8EA4' } else { New-HexBrush $script:ActiveAccentHex }
+        }
+    }
     if ($gameModeCard) {
         $active = $script:Settings.GameModeLowGpu
         $gameModeCard.BorderBrush = if ($active) { New-HexBrush $script:ActiveAccentHex 165 } else { New-HexBrush '#FFFFFF' 38 }
@@ -4995,8 +5116,8 @@ function Build-WordFxPanels([string]$LineText, $WordTimes = $null) {
 }
 
 function Animate-WordPop($Tb, $Sc, $Tr, [string]$FxType, [bool]$IsBigSub) {
-    # Zero-animation crisp highlight during fullscreen DirectX games (single repaint per word instead of 30-60fps GPU blits!)
-    if ($script:InFullscreenGame) {
+    # Zero-animation crisp highlight only when throttling in-game
+    if (Test-ShouldThrottleInGame) {
         $Tb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $null)
         $Tb.Opacity = 1.0
         $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, $null)
@@ -5146,7 +5267,7 @@ function Animate-WordPop($Tb, $Sc, $Tr, [string]$FxType, [bool]$IsBigSub) {
 }
 
 function Settle-Word($Tb, $Sc, $Tr) {
-    if ($script:InFullscreenGame) {
+    if (Test-ShouldThrottleInGame) {
         $Tb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $null); $Tb.Opacity = 0.92
         $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, $null); $Sc.ScaleX = 1.0
         $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, $null); $Sc.ScaleY = 1.0
@@ -5339,8 +5460,8 @@ function Render-LyricsAtSecond([double]$PosSec) {
     Update-LyricsVisibility
     if ($script:WasPlaying -and ($script:IsCardShown -or $subtitleWindow.IsVisible)) { Start-Equalizer }
 
-    # Smooth float-up entrance for each new line (skipped during fullscreen DirectX games for zero DWM repaints)
-    if ($script:InFullscreenGame) {
+    # Smooth float-up entrance for each new line (skipped only when throttling in-game)
+    if (Test-ShouldThrottleInGame) {
         $subLine1Trans.Y = 0.0; $subLine1Wrap.Opacity = 1.0
         return
     }
@@ -5392,12 +5513,30 @@ $lyricsToggleRow.Add_MouseLeftButtonDown({ param($s, $e); $e.Handled = $true; Se
 function Set-GameMode([bool]$Enabled) {
     $script:Settings.GameModeLowGpu = $Enabled
     Save-Settings
-    $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($(if ($script:InFullscreenGame) { 90 } elseif ($Enabled) { 50 } else { 33 }))
+    Apply-ProcessPriority
+    Update-BeatTimerCadence
     if ($script:TrayGameModeItem) { $script:TrayGameModeItem.Checked = $Enabled }
     Stop-Equalizer
-    if ($script:WasPlaying -and $script:IsCardShown) { Start-Equalizer }
+    if ($script:WasPlaying -and ($script:IsCardShown -or $subtitleWindow.IsVisible)) { Start-Equalizer }
     Update-PillHighlights
 }
+
+$smoothInGameCard.Add_MouseLeftButtonDown({
+    param($s, $e)
+    $e.Handled = $true
+    $script:Settings.SmoothInGameFx = -not $script:Settings.SmoothInGameFx
+    if ($script:Settings.SmoothInGameFx -and $script:Settings.GameModeLowGpu) {
+        $script:Settings.GameModeLowGpu = $false
+        if ($script:TrayGameModeItem) { $script:TrayGameModeItem.Checked = $false }
+    }
+    Save-Settings
+    Apply-ProcessPriority
+    Update-BeatTimerCadence
+    Update-PillHighlights
+})
+$prioEcoBtn.Add_Click({ Set-ResourcePriority 'Eco' })
+$prioNormalBtn.Add_Click({ Set-ResourcePriority 'Normal' })
+$prioHighBtn.Add_Click({ Set-ResourcePriority 'High' })
 
 function Set-ClickThrough([bool]$Enabled) {
     $script:Settings.ClickThrough = $Enabled
@@ -5616,7 +5755,9 @@ function Apply-TransparentTint([double]$TintVal) {
     $clamped = [Math]::Min(1.0, [Math]::Max(0.0, $TintVal))
     $script:Settings.TransparentTint = $clamped
     Save-Settings
-    Apply-CardTheme $script:Settings.CardTheme
+    Apply-ProcessPriority
+Update-BeatTimerCadence
+Apply-CardTheme $script:Settings.CardTheme
 }
 
 function Update-TintFromMouse($MouseArgs) {
@@ -6438,7 +6579,11 @@ Register-OptionHint $subSizeSmallBtn 'Small Subtitles (560px, 16pt): Compact min
 Register-OptionHint $subSizeMedBtn 'Medium Subtitles (780px, 22pt): Balanced default movie subtitle size.'
 Register-OptionHint $subSizeLargeBtn 'Large Subtitles (960px, 28pt): Big, bold lyrics easy to read across the room.'
 Register-OptionHint $subSizeCinemaBtn 'Cinema Subtitles (1180px, 34pt): Ultrawide theater-scale lyric display.'
-Register-OptionHint $gameModeCard 'Gaming Mode: Low-GPU performance profile with BelowNormal priority and zero focus steal while gaming (keeps 30fps beat bars active).'
+Register-OptionHint $gameModeCard 'Gaming Mode: Low-GPU performance profile with BelowNormal priority and zero focus steal while gaming.'
+Register-OptionHint $smoothInGameCard 'Keep Smooth FX In-Game: Keeps full 60 FPS lyrics, Word FX, Bass Bounce, and beat bars active even while a fullscreen game is focused.'
+Register-OptionHint $prioEcoBtn 'Eco Priority (BelowNormal): Lowest CPU priority so your game always gets first dibs on CPU resources.'
+Register-OptionHint $prioNormalBtn 'Normal Priority: Balanced Windows priority for smooth 60 FPS animations on desktop and in games.'
+Register-OptionHint $prioHighBtn 'High Priority (Boost): Allocates increased Windows CPU scheduling priority to the widget so lyrics and FX stay silky-smooth even during heavy 100%-load games.'
 
 $themeHints = @{
     AlbumBlur   = 'Album Blur: Softly blurred album cover as the card background.'
@@ -6501,6 +6646,8 @@ $app.Add_DispatcherUnhandledException({
     } catch {}
 })
 
+Apply-ProcessPriority
+Update-BeatTimerCadence
 Apply-CardTheme $script:Settings.CardTheme
 Apply-WidgetSize $script:Settings.WidgetSize
 Apply-SubtitleSize $script:Settings.SubtitleSize
