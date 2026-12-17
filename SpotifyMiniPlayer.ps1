@@ -10,7 +10,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.1.2'
+$script:AppVersion = '1.1.3'
 $script:UpdateRepo = 'starcraft766/spotify-mini-player'
 
 # Yield CPU priority to games so the widget never competes with gameplay
@@ -119,6 +119,7 @@ public static class Win32Overlay {
             string pname = "";
             try { pname = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch {}
             if (pname == "explorer" || pname == "shellexperiencehost" || pname == "searchhost" || pname == "startmenuexperiencehost") return false;
+            if (pname == "xboxpcapp" || pname == "xboxapp" || pname == "gamebar" || pname == "sotgame") return true;
 
             RECT r;
             if (!GetWindowRect(fg, out r)) return false;
@@ -665,13 +666,25 @@ function Get-ArtworkData($ThumbnailRef) {
         $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
         $bmp.BeginInit()
         $bmp.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bmp.DecodePixelWidth = 180
         $bmp.StreamSource = $ms
         $bmp.EndInit()
         $bmp.Freeze()
+
+        # Zero-cost pre-blurred 12x12 backdrop (replaces heavy 32px live BlurEffect shader -> 0% GPU & 0% CPU blur!)
+        $msBlur = New-Object System.IO.MemoryStream(,$bytes)
+        $blurBmp = New-Object System.Windows.Media.Imaging.BitmapImage
+        $blurBmp.BeginInit()
+        $blurBmp.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $blurBmp.DecodePixelWidth = 12
+        $blurBmp.StreamSource = $msBlur
+        $blurBmp.EndInit()
+        $blurBmp.Freeze()
+        $msBlur.Dispose()
         $ms.Dispose()
 
         $accent = Get-VibrantAccentFromBytes $bytes
-        return [pscustomobject]@{ Image = $bmp; AccentHex = $accent }
+        return [pscustomobject]@{ Image = $bmp; BlurImage = $blurBmp; AccentHex = $accent }
     } catch {
         return $null
     }
@@ -1014,16 +1027,10 @@ function New-TrayIcon([string]$HexColor = '#1DB954') {
                                 Height="{Binding ActualHeight, ElementName=ForegroundGrid}"
                                 CornerRadius="20" ClipToBounds="True">
                             <Grid>
-                                <Image x:Name="BackdropImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.78" RenderTransformOrigin="0.5,0.5">
+                                <Image x:Name="BackdropImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.82" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
                                     <Image.RenderTransform>
-                                        <ScaleTransform ScaleX="1.35" ScaleY="1.35"/>
+                                        <ScaleTransform ScaleX="1.25" ScaleY="1.25"/>
                                     </Image.RenderTransform>
-                                    <Image.Effect>
-                                        <BlurEffect Radius="32" RenderingBias="Performance"/>
-                                    </Image.Effect>
-                                    <Image.CacheMode>
-                                        <BitmapCache RenderAtScale="0.5"/>
-                                    </Image.CacheMode>
                                 </Image>
                                 <!-- Rich dark glass scrim (light enough for Album Blur to shine through on Island Mode) -->
                                 <Border x:Name="BackdropScrim">
@@ -2407,8 +2414,8 @@ $script:WordFxCombo     = 1
 function Trigger-ScreenWordFx([string]$FxType, [switch]$Force) {
     if ([string]::IsNullOrWhiteSpace($FxType)) { return }
     if (-not $script:Settings.ScreenWordFx -and -not $Force) { return }
-    # In Low-GPU Game Mode during fullscreen games (e.g. Sea of Thieves), skip the 3rd transparent layered FX window for zero DWM lag!
-    if ($script:InFullscreenGame -and $script:Settings.GameModeLowGpu -and -not $Force) { return }
+    # Never spawn a 3rd transparent layered FX window over fullscreen DirectX games (e.g. Sea of Thieves) — eliminates DWM GPU stutter!
+    if ($script:InFullscreenGame -and -not $Force) { return }
     $cfg = Get-FxIntensityConfig
     $now = [DateTimeOffset]::UtcNow
     $elapsedMs = ($now - $script:LastScreenFxUtc).TotalMilliseconds
@@ -2864,6 +2871,8 @@ $script:SonicArcGeo.Freeze()
 
 function Trigger-DrumHitFx([double]$Strength = 0.85, [switch]$Force) {
     if (-not $script:Settings.DrumHitFx -and -not $Force) { return }
+    # Pause continuous bass-drop layered repaints while a fullscreen DirectX game is focused so DWM never stutters the game!
+    if ($script:InFullscreenGame -and -not $Force) { return }
     $bScale = [double]$script:Settings.BassFxScale
     if ($bScale -le 0.02 -and -not $Force) { return }
     if ($bScale -le 0.02) { $bScale = 0.55 }
@@ -3143,13 +3152,13 @@ function Update-CardClip {
 }
 $cardInnerGrid.Add_SizeChanged({ Update-CardClip })
 
-# Animation helper (automatically drops to 30fps during fullscreen games / Low-GPU Game Mode to protect DirectX frame pacing)
+# Animation helper (SoftwareOnly-friendly framerate so DWM never stutters DirectX games or Xbox App)
 function New-EaseAnim([double]$From, [double]$To, [int]$DurationMs, $Ease) {
     $anim = New-Object System.Windows.Media.Animation.DoubleAnimation
     $anim.From = $From; $anim.To = $To
     $anim.Duration = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds($DurationMs))
     if ($null -ne $Ease) { $anim.EasingFunction = $Ease }
-    $fps = if ($script:InFullscreenGame -or $script:Settings.GameModeLowGpu) { 30 } else { 60 }
+    $fps = if ($script:InFullscreenGame -or $script:Settings.GameModeLowGpu) { 24 } else { 36 }
     [System.Windows.Media.Animation.Timeline]::SetDesiredFrameRate($anim, $fps)
     return $anim
 }
@@ -3161,9 +3170,9 @@ $script:LastSubEffClick     = $null
 $script:LastTopmostPinUtc   = [DateTimeOffset]::MinValue
 $script:LastSubGlowProg     = -1.0
 
-# Real-Time 60fps Audio-Synced Beat & Transient Engine (~8ms avg latency to Spotify audio buffer!)
+# Real-Time 30fps Audio-Synced Beat & Transient Engine (ultra-light CPU & zero GPU contention!)
 $script:BeatTimer = New-Object System.Windows.Threading.DispatcherTimer
-$script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds(16)
+$script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds(33)
 $script:BarLevels = @(0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22)
 $script:BeatPhase = 0.0
 $script:PrevPeak  = 0.0
@@ -3193,32 +3202,38 @@ $script:BeatTimer.Add_Tick({
     try {
     if ($script:IsDraggingSubtitle -or $script:IsDraggingWidget) { return }
     if ((-not $script:IsCardShown -and -not $subtitleWindow.IsVisible) -or -not $script:WasPlaying) { return }
-    $peak = [double][SpotifyAudioMixer]::GetSpotifyPeak()
-    $script:BeatPhase += 0.14
 
-    # 1:1 Rising-Edge Audio Attack Detector (catches kick/snare/bass-drop leading edge within ~16ms!)
-    $rise  = $peak - $script:PrevPeak
-    $spike = $peak - $script:RollingPeak
-    $script:PrevPeak    = $peak
-    $script:RollingPeak = ($script:RollingPeak * 0.92) + ($peak * 0.08)
-    if ($script:Settings.DrumHitFx -and $peak -gt 0.42 -and $spike -gt 0.10 -and ($rise -gt 0.13 -or $spike -gt 0.18)) {
-        Trigger-DrumHitFx $peak
-    }
+    # ZERO-LAG FULLSCREEN GAME FAST PATH: skip 60fps audio meters, spectrum bars & glow repaints while DirectX game has focus!
+    if (-not $script:InFullscreenGame) {
+        $peak = [double][SpotifyAudioMixer]::GetSpotifyPeak()
+        $script:BeatPhase += 0.14
 
-    # Drive ONLY visible spectrum bars (skip hidden 7 card bars in Island mode, skip hidden 5 island bars in Card mode!)
-    for ($i = 0; $i -lt 7; $i++) {
-        $wave = 0.78 + 0.22 * [Math]::Sin($script:BeatPhase + ($i * 1.15))
-        $target = [Math]::Min(1.0, [Math]::Max(0.18, ($peak * 1.35 * $script:BandWeights[$i] * $wave) + 0.16))
-        $cur = $script:BarLevels[$i]
-        $next = if ($target -gt $cur) { $cur + (($target - $cur) * 0.36) } else { $cur + (($target - $cur) * 0.11) }
-        $script:BarLevels[$i] = $next
-        if ($script:IsCardShown) {
-            if ($script:IsMicroMode) {
-                if ($i -ge 1 -and $i -le 5) { $microScales[$i - 1].ScaleY = $next }
-            } else {
-                $eqScales[$i].ScaleY = $next
+        # 1:1 Rising-Edge Audio Attack Detector (catches kick/snare/bass-drop leading edge within ~16ms!)
+        $rise  = $peak - $script:PrevPeak
+        $spike = $peak - $script:RollingPeak
+        $script:PrevPeak    = $peak
+        $script:RollingPeak = ($script:RollingPeak * 0.92) + ($peak * 0.08)
+        if ($script:Settings.DrumHitFx -and $peak -gt 0.42 -and $spike -gt 0.10 -and ($rise -gt 0.13 -or $spike -gt 0.18)) {
+            Trigger-DrumHitFx $peak
+        }
+
+        # Drive ONLY visible spectrum bars (skip hidden 7 card bars in Island mode, skip hidden 5 island bars in Card mode!)
+        for ($i = 0; $i -lt 7; $i++) {
+            $wave = 0.78 + 0.22 * [Math]::Sin($script:BeatPhase + ($i * 1.15))
+            $target = [Math]::Min(1.0, [Math]::Max(0.18, ($peak * 1.35 * $script:BandWeights[$i] * $wave) + 0.16))
+            $cur = $script:BarLevels[$i]
+            $next = if ($target -gt $cur) { $cur + (($target - $cur) * 0.36) } else { $cur + (($target - $cur) * 0.11) }
+            $script:BarLevels[$i] = $next
+            if ($script:IsCardShown) {
+                if ($script:IsMicroMode) {
+                    if ($i -ge 1 -and $i -le 5) { $microScales[$i - 1].ScaleY = $next }
+                } else {
+                    $eqScales[$i].ScaleY = $next
+                }
             }
         }
+    } else {
+        $peak = 0.0
     }
 
     # Pure-Clock Lyric Line & Word Spotlight (locked directly to Spotify's 6ms clock — zero artificial drift!)
@@ -3231,14 +3246,15 @@ $script:BeatTimer.Add_Tick({
             $span = [Math]::Max(0.45, ($script:CurrentLyricEndSec - $script:CurrentLyricStartSec))
             $kProg = [Math]::Min(1.0, [Math]::Max(0.0, ($livePos - $script:CurrentLyricStartSec) / $span))
 
-            # Avoid dirty-rect invalidating the full 1180px Cinema Subtitle Window 60x/sec over fullscreen games!
-            $progStep = if ($script:InFullscreenGame -or $script:Settings.GameModeLowGpu) { 0.08 } else { 0.015 }
-            if ($subtitleWindow.IsVisible -and [Math]::Abs($kProg - $script:LastSubGlowProg) -ge $progStep) {
-                $script:LastSubGlowProg = $kProg
-                $subLyricGlowScale.ScaleX = [Math]::Max(0.04, $kProg)
-            }
-            if ($script:IsCardShown -and -not $script:IsMicroMode -and $lyricsSection.Visibility -eq [System.Windows.Visibility]::Visible) {
-                $lyricBarScale.ScaleY = [Math]::Min(1.12, 0.78 + ($peak * 0.38))
+            if (-not $script:InFullscreenGame) {
+                $progStep = if ($script:Settings.GameModeLowGpu) { 0.08 } else { 0.015 }
+                if ($subtitleWindow.IsVisible -and [Math]::Abs($kProg - $script:LastSubGlowProg) -ge $progStep) {
+                    $script:LastSubGlowProg = $kProg
+                    $subLyricGlowScale.ScaleX = [Math]::Max(0.04, $kProg)
+                }
+                if ($script:IsCardShown -and -not $script:IsMicroMode -and $lyricsSection.Visibility -eq [System.Windows.Visibility]::Visible) {
+                    $lyricBarScale.ScaleY = [Math]::Min(1.12, 0.78 + ($peak * 0.38))
+                }
             }
 
             $wIdx = 0
@@ -3353,17 +3369,21 @@ function Update-EffectiveClickThrough {
     $now = [DateTimeOffset]::UtcNow
     if ($hwnd -ne [IntPtr]::Zero) {
         $inGameNow = [Win32Overlay]::IsFullscreenAppFocused($hwnd)
-        # Auto-throttle BeatTimer to 33ms (30fps) during fullscreen DirectX games (e.g. Sea of Thieves) so DWM stays buttery smooth!
+        # Auto-switch BeatTimer to ultra-light 90ms lyric-only cadence during fullscreen DirectX games (zero DWM/GPU contention!)
         if ($inGameNow -ne $script:InFullscreenGame) {
             $script:InFullscreenGame = $inGameNow
-            $targetMs = if ($inGameNow -or $script:Settings.GameModeLowGpu) { 33 } else { 16 }
+            $targetMs = if ($inGameNow) { 90 } elseif ($script:Settings.GameModeLowGpu) { 50 } else { 33 }
             $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($targetMs)
+            if ($inGameNow) {
+                if ($fxWindow.IsVisible) { $fxCanvas.Children.Clear(); $fxWindow.Hide() }
+                if ($subFxCanvas) { $subFxCanvas.Children.Clear() }
+            }
             # Re-pin topmost once on game focus transition
             [Win32Overlay]::SetWindowPos($hwnd, [Win32Overlay]::HWND_TOPMOST, 0, 0, 0, 0,
                 ([Win32Overlay]::SWP_NOMOVE -bor [Win32Overlay]::SWP_NOSIZE -bor [Win32Overlay]::SWP_NOACTIVATE)) | Out-Null
             $script:LastTopmostPinUtc = $now
-        } elseif ($inGameNow -and ($now - $script:LastTopmostPinUtc).TotalSeconds -ge 6.0) {
-            # Gentle 6s topmost heartbeat instead of 4x/sec DWM Z-order flushes!
+        } elseif ($inGameNow -and ($now - $script:LastTopmostPinUtc).TotalSeconds -ge 10.0) {
+            # Gentle 10s topmost heartbeat instead of frequent DWM Z-order flushes!
             [Win32Overlay]::SetWindowPos($hwnd, [Win32Overlay]::HWND_TOPMOST, 0, 0, 0, 0,
                 ([Win32Overlay]::SWP_NOMOVE -bor [Win32Overlay]::SWP_NOSIZE -bor [Win32Overlay]::SWP_NOACTIVATE)) | Out-Null
             $script:LastTopmostPinUtc = $now
@@ -4975,6 +4995,16 @@ function Build-WordFxPanels([string]$LineText, $WordTimes = $null) {
 }
 
 function Animate-WordPop($Tb, $Sc, $Tr, [string]$FxType, [bool]$IsBigSub) {
+    # Zero-animation crisp highlight during fullscreen DirectX games (single repaint per word instead of 30-60fps GPU blits!)
+    if ($script:InFullscreenGame) {
+        $Tb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $null)
+        $Tb.Opacity = 1.0
+        $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, $null)
+        $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, $null)
+        $scVal = if ($FxType) { 1.10 } else { 1.04 }
+        $Sc.ScaleX = $scVal; $Sc.ScaleY = $scVal
+        return
+    }
     $cubicOut = New-Object System.Windows.Media.Animation.CubicEase
     $cubicOut.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
     $backOut = New-Object System.Windows.Media.Animation.BackEase
@@ -5116,6 +5146,14 @@ function Animate-WordPop($Tb, $Sc, $Tr, [string]$FxType, [bool]$IsBigSub) {
 }
 
 function Settle-Word($Tb, $Sc, $Tr) {
+    if ($script:InFullscreenGame) {
+        $Tb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $null); $Tb.Opacity = 0.92
+        $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, $null); $Sc.ScaleX = 1.0
+        $Sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, $null); $Sc.ScaleY = 1.0
+        $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, $null); $Tr.X = 0.0
+        $Tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $null); $Tr.Y = 0.0
+        return
+    }
     $cubicOut = New-Object System.Windows.Media.Animation.CubicEase
     $cubicOut.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
     $Tb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, (New-EaseAnim $Tb.Opacity 0.92 200 $cubicOut))
@@ -5301,7 +5339,11 @@ function Render-LyricsAtSecond([double]$PosSec) {
     Update-LyricsVisibility
     if ($script:WasPlaying -and ($script:IsCardShown -or $subtitleWindow.IsVisible)) { Start-Equalizer }
 
-    # Smooth float-up entrance for each new line
+    # Smooth float-up entrance for each new line (skipped during fullscreen DirectX games for zero DWM repaints)
+    if ($script:InFullscreenGame) {
+        $subLine1Trans.Y = 0.0; $subLine1Wrap.Opacity = 1.0
+        return
+    }
     $cubicOut = New-Object System.Windows.Media.Animation.CubicEase
     $cubicOut.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
     if (($script:Settings.SubtitleMode -or $script:Settings.DynamicIsland) -and $subtitleWindow.IsVisible) {
@@ -5350,7 +5392,7 @@ $lyricsToggleRow.Add_MouseLeftButtonDown({ param($s, $e); $e.Handled = $true; Se
 function Set-GameMode([bool]$Enabled) {
     $script:Settings.GameModeLowGpu = $Enabled
     Save-Settings
-    $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($(if ($Enabled -or $script:InFullscreenGame) { 33 } else { 16 }))
+    $script:BeatTimer.Interval = [TimeSpan]::FromMilliseconds($(if ($script:InFullscreenGame) { 90 } elseif ($Enabled) { 50 } else { 33 }))
     if ($script:TrayGameModeItem) { $script:TrayGameModeItem.Checked = $Enabled }
     Stop-Equalizer
     if ($script:WasPlaying -and $script:IsCardShown) { Start-Equalizer }
@@ -5909,7 +5951,7 @@ function Update-WidgetUI($State, [switch]$AnimateChange) {
         if ($null -ne $artData -and $null -ne $artData.Image) {
             $mainArtBrush.ImageSource  = $artData.Image
             $microArtBrush.ImageSource = $artData.Image
-            $backdropImage.Source      = $artData.Image
+            $backdropImage.Source      = if ($artData.PSObject.Properties['BlurImage'] -and $artData.BlurImage) { $artData.BlurImage } else { $artData.Image }
             $artPlaceholder.Visibility = [System.Windows.Visibility]::Collapsed
             $script:AlbumAccentHex = $artData.AccentHex
             if ($script:Settings.AccentColor -eq 'Auto') {
